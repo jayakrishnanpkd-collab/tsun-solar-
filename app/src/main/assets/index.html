@@ -286,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='1.4';
+const APP_VER='1.5';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -927,22 +927,23 @@ async function apiRaw(method,path,json){
   const r=await http(method,API_BASE+path,h,json!==undefined?JSON.stringify(json):'');
   if(r.status===401)throw new AuthErr('Token rejected');
   let j=null;try{j=JSON.parse(r.text);}catch(e){}
-  const msg=j&&(j.message||j.msg||j.error||j.errorMsg||j.errMsg)||'';
+  const msg=j&&(j.message||j.msg||j.error||j.errorMsg||j.errMsg||(j.param!=null||j.code!=null?('code '+j.code+' '+(typeof j.param==='object'?JSON.stringify(j.param):j.param)):''))||'';
   return{status:r.status,text:r.text,j,msg:String(msg).slice(0,140),err:r.error};
 }
 function tplFill(v,date,sid,did){
   if(typeof v!=='string')return v;const d=parseYmd(date);
   return v.replace(/\{sid\}/g,sid).replace(/\{did\}/g,did||'').replace(/\{y\}/g,d.getFullYear()).replace(/\{m\}/g,d.getMonth()+1).replace(/\{mm\}/g,pad(d.getMonth()+1)).replace(/\{d\}/g,d.getDate())
-    .replace(/\{ymd\}/g,date).replace(/\{ym\}/g,date.slice(0,7)).replace(/\{start\}/g,date+' 00:00:00').replace(/\{end\}/g,date+' 23:59:59').replace(/\{t0\}/g,String(d.getTime())).replace(/\{t1\}/g,String(d.getTime()+86399999));
+    .replace(/\{ymd\}/g,date).replace(/\{ym\}/g,date.slice(0,7)).replace(/\{start\}/g,date+' 00:00:00').replace(/\{end\}/g,date+' 23:59:59').replace(/\{t0\}/g,String(d.getTime())).replace(/\{t30\}/g,String(d.getTime()-30*86400000)).replace(/\{start30\}/g,ymd(new Date(d.getTime()-30*86400000))+' 00:00:00').replace(/\{t1\}/g,String(d.getTime()+86399999));
 }
 function tplUrl(t,date){const sid=S.stationId,did=(S.devIds[0]||{}).id;let p=tplFill(t.p,date,sid,did);const q=Object.entries(t.q||{}).map(([k,v])=>k+'='+encodeURIComponent(tplFill(v,date,sid,did)));if(q.length)p+=(p.includes('?')?'&':'?')+q.join('&');
-  let b;if(t.b){b={};Object.entries(t.b).forEach(([k,v])=>b[k]=tplFill(v,date,sid,did));}return{p,b};}
+  let b;if(t.b){b={};Object.entries(t.b).forEach(([k,v])=>b[k]=Array.isArray(v)?v.map(x=>{const f=tplFill(x,date,sid,did);return /^\d+$/.test(f)?Number(f):f;}):(()=>{const f=tplFill(v,date,sid,did);return typeof v==='string'&&/^\{(sid|did|t0|t1|t30)\}$/.test(v)&&/^\d+$/.test(f)?Number(f):f;})());}return{p,b};}
 const QV_DAY=[{year:'{y}',month:'{m}',day:'{d}'},{date:'{ymd}'},{time:'{ymd}'},{dateTime:'{ymd}'},{startTime:'{start}',endTime:'{end}'}];
 const QV_MON=[{year:'{y}',month:'{m}'},{date:'{ym}'},{time:'{ym}'}];
 function staticDayTemplates(){
+  const known=[{m:'GET',p:'/station-s/station/statistic/history/day/{sid}',q:{year:'{y}',month:'{m}',day:'{d}'}}];
   const P=['/station-s/station/statistic/electric/energy/analysis/{sid}/day','/station-s/station/statistic/power/{sid}','/station-s/station/statistic/power/day/{sid}','/station-s/station/statistic/day/{sid}',
     '/station-s/station/statistic/power/curve/{sid}','/station-s/station/statistic/generation/{sid}/day','/station-s/station/statistic/chart/{sid}/day','/station-s/station/{sid}/statistic/day','/station-s/station/statistic/electric/{sid}/day'];
-  const out=[];P.forEach(p=>QV_DAY.slice(0,3).forEach(q=>out.push({m:'GET',p,q})));
+  const out=[...known];P.forEach(p=>QV_DAY.slice(0,3).forEach(q=>out.push({m:'GET',p,q})));
   [['/station-s/station/statistic/power',{stationId:'{sid}',date:'{ymd}'}],['/station-s/station/statistic/day',{stationId:'{sid}',date:'{ymd}'}],
    ['/device-s/device-monitor/history-data',{language:'en',siteId:'{sid}',deviceId:'{did}',date:'{ymd}',startTime:'{start}',endTime:'{end}'}],
    ['/device-s/device-monitor/chart',{language:'en',siteId:'{sid}',deviceId:'{did}',date:'{ymd}'}],
@@ -950,8 +951,9 @@ function staticDayTemplates(){
   return out;
 }
 function staticMonthTemplates(){
+  const known=[{m:'GET',p:'/station-s/station/statistic/history/month/{sid}',q:{year:'{y}',month:'{m}'}}];
   const P=['/station-s/station/statistic/electric/energy/analysis/{sid}/month','/station-s/station/statistic/month/{sid}','/station-s/station/statistic/energy/month/{sid}','/station-s/station/statistic/generation/{sid}/month','/station-s/station/{sid}/statistic/month'];
-  const out=[];P.forEach(p=>QV_MON.forEach(q=>out.push({m:'GET',p,q})));return out;
+  const out=[...known];P.forEach(p=>QV_MON.forEach(q=>out.push({m:'GET',p,q})));return out;
 }
 /* templates built from the server's API description, when it is exposed */
 function swaggerTemplates(doc,kind){
@@ -974,7 +976,7 @@ async function loadSwagger(){
   if(ST.swagger!==undefined)return ST.swagger;ST.swagger=null;
   for(const d of['/station-s/v2/api-docs','/station-s/v3/api-docs','/device-s/v2/api-docs','/device-s/v3/api-docs','/v2/api-docs','/v3/api-docs']){
     try{const r=await apiRaw('GET',d);DIAG.push({path:d,status:r.status,msg:r.msg});if(r.j&&r.j.paths){log('API description found at '+d+': '+Object.keys(r.j.paths).length+' paths');ST.swagger=ST.swagger||{paths:{},basePath:''};const pre=d.split('/v')[0];
-      Object.entries(r.j.paths).forEach(([p,o])=>{ST.swagger.paths[((r.j.basePath&&r.j.basePath!=='/'?r.j.basePath:pre)+'/'+p).replace(/\/{2,}/g,'/')]=o;});}}catch(e){if(e instanceof AuthErr)throw e;}}
+      ST.swagger.defs=Object.assign(ST.swagger.defs||{},r.j.definitions||(r.j.components&&r.j.components.schemas)||{});Object.entries(r.j.paths).forEach(([p,o])=>{ST.swagger.paths[((r.j.basePath&&r.j.basePath!=='/'?r.j.basePath:pre)+'/'+p).replace(/\/{2,}/g,'/')]=o;});}}catch(e){if(e instanceof AuthErr)throw e;}}
   if(ST.swagger){ST.swaggerList=Object.keys(ST.swagger.paths);log('History-like paths: '+ST.swaggerList.filter(p=>/statistic|history|chart|curve|power|energy|alarm|alert/i.test(p)).join(' | ').slice(0,1500));}
   return ST.swagger;
 }
@@ -996,7 +998,7 @@ async function cloudCurve(date,force){
   return(await discoverCurve(date))||null;
 }
 async function discoverCurve(date){
-  const sw=await loadSwagger();const list=[...(sw?swaggerTemplates(sw,'day'):[]),...staticDayTemplates()];
+  const sw=await loadSwagger();const st=staticDayTemplates();const list=[st[0],...(sw?swaggerTemplates(sw,'day'):[]),...st.slice(1)];
   const hit=await tryTemplates(list,date,j=>findSeries(j,date),'Day curve');
   if(hit){S.histTpl=hit.t;saveS();log('Curve field: '+hit.res.key+', '+hit.res.pts.length+' points, sample '+JSON.stringify(hit.res.pts.slice(Math.floor(hit.res.pts.length/2),Math.floor(hit.res.pts.length/2)+2)));return hit.res;}
   S.histTpl=false;saveS();log('No day-curve address worked ('+list.length+' tried). The curve is built from the app\'s own readings.');return null;
@@ -1005,7 +1007,7 @@ async function monthTotals(y,m){
   const date=y+'-'+pad(m)+'-01';
   if(S.monTpl){const u=tplUrl(S.monTpl,date);try{const r=await apiRaw(S.monTpl.m,u.p,u.b);return r.j?findDaily(r.j,y,m):null;}catch(e){if(e instanceof AuthErr)throw e;return null;}}
   if(S.monTpl===false)return null;
-  const sw=await loadSwagger();const list=[...(sw?swaggerTemplates(sw,'month'):[]),...staticMonthTemplates()];
+  const sw=await loadSwagger();const st=staticMonthTemplates();const list=[st[0],...(sw?swaggerTemplates(sw,'month'):[]),...st.slice(1)];
   const hit=await tryTemplates(list,date,j=>{const f=findDaily(j,y,m);return f&&Object.keys(f).length?f:null;},'Monthly totals');
   if(hit){S.monTpl=hit.t;saveS();return hit.res;}
   S.monTpl=false;saveS();log('No monthly-history address worked.');return null;
@@ -1013,12 +1015,24 @@ async function monthTotals(y,m){
 async function cloudAlerts(){
   if(S.alTpl===false)return null;
   const date=todayStr();let list=S.alTpl?[S.alTpl]:null;
-  if(!list){const sw=await loadSwagger();list=[...(sw?swaggerTemplates(sw,'alert'):[]),
+  if(!list){const sw=await loadSwagger();const fromDef=alertBodyFromSchema(sw);const B=(b)=>({m:'POST',p:'/station-s/station/alert/list',q:{page:'1',size:'50','order.direction':'DESC','order.property':'alertTime'},b});
+    list=[...(fromDef?[B(fromDef)]:[]),B({stationIds:['{sid}']}),B({systemIds:['{sid}']}),B({stationId:'{sid}'}),B({systemId:'{sid}'}),B({siteId:'{sid}'}),B({stationIdList:['{sid}']}),
+      {m:'POST',p:'/station-s/station/alert/list',q:{page:'1',size:'50'},b:{stationIds:['{sid}']}},{m:'POST',p:'/station-s/station/alert/latest',b:{stationIds:['{sid}']}},{m:'POST',p:'/station-s/station/alert/latest',b:{stationId:'{sid}'}},
     {m:'GET',p:'/station-s/station/alert/list',q:{systemId:'{sid}',page:'1',size:'50'}},{m:'POST',p:'/station-s/station/alert/list?page=1&size=50',b:{systemId:'{sid}',stationId:'{sid}'}},{m:'GET',p:'/station-s/station/alert/latest',q:{systemId:'{sid}'}},{m:'GET',p:'/station-s/station/alert/list',q:{stationId:'{sid}',page:'1',size:'50'}},{m:'POST',p:'/station-s/alert/query/list?page=1&size=50',b:{stationId:'{sid}'}},
     {m:'POST',p:'/device-s/alert/query/list?page=1&size=50',b:{stationId:'{sid}',siteId:'{sid}'}},{m:'GET',p:'/station-s/alert/list/{sid}',q:{page:'1',size:'50'}},{m:'GET',p:'/device-s/device-monitor/alert/list',q:{siteId:'{sid}',page:'1',size:'50'}}];}
   const hit=await tryTemplates(list,date,j=>{const a=findAlerts(j);if(a)return a;const d=j&&j.data;const empty=(Array.isArray(d)&&!d.length)||(d&&Array.isArray(d.records)&&!d.records.length);return empty?[]:null;},'Alarm list');
   if(hit){S.alTpl=hit.t;saveS();ST.cloudAlerts=hit.res;localStorage.setItem('ts_calerts',JSON.stringify(hit.res));return hit.res;}
   if(!S.alTpl){S.alTpl=false;saveS();}return null;
+}
+function alertBodyFromSchema(sw){
+  try{const op=sw&&sw.paths['/station-s/station/alert/list']&&sw.paths['/station-s/station/alert/list'].post;if(!op)return null;const pr=(op.parameters||[]).find(x=>x.in==='body');const ref=pr&&pr.schema&&pr.schema.$ref;if(!ref)return null;
+    const def=sw.defs[ref.split('/').pop()];if(!def||!def.properties)return null;const b={};ST.alertSchema=Object.keys(def.properties);
+    Object.entries(def.properties).forEach(([k,v])=>{const n=k.toLowerCase();const arr=v.type==='array';
+      if(/(station|system|site|plant)/.test(n)&&/id/.test(n))b[k]=arr?['{sid}']:'{sid}';
+      else if(/start.*(time|date)|begin/.test(n))b[k]=v.type==='integer'||v.format==='int64'?'{t30}':'{start30}';
+      else if(/end.*(time|date)/.test(n))b[k]=v.type==='integer'||v.format==='int64'?'{t1}':'{end}';
+      else if(/language|lan$/.test(n))b[k]='en';});
+    return Object.keys(b).length?b:null;}catch(e){return null;}
 }
 /* send everything needed to check the connection, with the password and tokens removed */
 async function diagnostics(){
@@ -1029,8 +1043,15 @@ async function diagnostics(){
     await grab('flow today','GET',`/station-s/station/statistic/current/flow/${S.stationId}?year=${d.getFullYear()}&month=${d.getMonth()+1}&day=${d.getDate()}`);
     await grab('flow yesterday','GET',`/station-s/station/statistic/current/flow/${S.stationId}?year=${dy.getFullYear()}&month=${dy.getMonth()+1}&day=${dy.getDate()}`);
     await grab('devices','GET',`/station-s/${S.stationId}/device/common?page=1&size=200`);
+    await grab('history day today','GET',`/station-s/station/statistic/history/day/${S.stationId}?year=${d.getFullYear()}&month=${d.getMonth()+1}&day=${d.getDate()}`);
+    await grab('history day yesterday','GET',`/station-s/station/statistic/history/day/${S.stationId}?year=${dy.getFullYear()}&month=${dy.getMonth()+1}&day=${dy.getDate()}`);
+    await grab('history month','GET',`/station-s/station/statistic/history/month/${S.stationId}?year=${d.getFullYear()}&month=${d.getMonth()+1}`);
+    await grab('history year','GET',`/station-s/station/statistic/history/year/${S.stationId}?year=${d.getFullYear()}`);
+    await grab('energy saved','GET',`/station-s/station/statistic/energy-saved/${S.stationId}`);
+    await grab('device day','GET',`/station-s/station/statistic/layout/device/day/${S.stationId}?year=${d.getFullYear()}&month=${d.getMonth()+1}&day=${d.getDate()}`);
     if(S.devIds[0]){await grab('device data','POST','/device-s/device-monitor/current-data',{language:'en',siteId:String(S.stationId),deviceId:String(S.devIds[0].id),needRealTimeDataFlag:true,tag:'version'});}
     if(!DIAG.length){ST.swagger=undefined;await loadSwagger();await tryTemplates(staticDayTemplates(),y,j=>null,'probe');}}
+  await loadSwagger();if(ST.swagger){alertBodyFromSchema(ST.swagger);const op=ST.swagger.paths['/station-s/station/alert/list'];out.alertOp=op||null;const pr=op&&op.post&&(op.post.parameters||[]).find(x=>x.in==='body');const ref=pr&&pr.schema&&pr.schema.$ref;if(ref)out.alertSchema=ST.swagger.defs[ref.split('/').pop()]||ref;}
   out.probes=DIAG.slice(-120);out.swaggerPaths=(ST.swaggerList||[]).slice(0,400);if(ST.swagger){out.swaggerOps={};Object.entries(ST.swagger.paths).forEach(([p,o])=>{if(/statistic|history|alert|analysis|chart/i.test(p))out.swaggerOps[p]=Object.fromEntries(Object.entries(o).map(([m,x])=>[m,{summary:x.summary,params:(x.parameters||[]).map(q=>q.in+':'+q.name)}]));});}out.log=LOG.slice(-150);
   const txt=JSON.stringify(out,null,1).replace(/"(SN\d*|deviceSn|sn|serialNumber)"\s*:\s*"[^"]*"/g,'"$1":"***"');
   dl('tsun-diagnostics-'+todayStr()+'.json',txt,'application/json');
@@ -1057,12 +1078,12 @@ function dataAge(t){if(!t)return'';const m=Math.round((Date.now()-t)/60000);retu
 /* plant details from the station list: location, size, install date */
 function applyStationMeta(st){
   if(!st)return;const g=(...ks)=>{for(const k of ks){const v=st[k];if(v!=null&&v!=='')return v;}return null;};
-  const lat=num(g('latitude','lat','plantLatitude')),lon=num(g('longitude','lng','lon','plantLongitude'));
+  const lat=num(g('locationLat','latitude','lat','plantLatitude')),lon=num(g('locationLng','locationLon','longitude','lng','lon','plantLongitude'));
   if(lat&&lon&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&!S.latManual){if(S.lat!==lat||S.lon!==lon){S.lat=+lat.toFixed(4);S.lon=+lon.toFixed(4);S.latSet=true;ST.wxAt=0;}}
   const cap=num(g('installedCapacity','installCapacity','capacity','totalCapacity','pvCapacity'));
   if(cap&&!S.kwpManual){const kw=cap>100?cap/1000:cap;if(kw>0.1&&kw<1000){S.stationKwp=kw;}}
-  const addr=g('address','detailAddress','location','fullAddress','region');if(addr&&typeof addr==='string')S.stationAddr=addr;
-  const ct=parseTime(g('gridConnectionTime','installTime','createTime','createdTime','buildTime'));if(ct&&!S.install)S.install=ymd(new Date(ct));
+  const addr=g('locationAddress','address','detailAddress','location','fullAddress');if(addr&&typeof addr==='string')S.stationAddr=addr;
+  const ct=parseTime(g('startOperatingTime','gridConnectionTime','installTime','createTime','createdTime','buildTime'));if(ct&&!S.install)S.install=ymd(new Date(ct));
   const tariff=num(g('electricityPrice','price','unitPrice','tariff'));if(tariff&&tariff>0&&tariff<50&&!S.tariffManual)S.tariff=tariff;
   log('Plant fields: '+Object.keys(st).slice(0,40).join(', '));
   if(!S.latSet&&!S.latManual&&S.stationAddr)geocode(S.stationAddr).then(r=>{if(r[0]){S.lat=r[0].lat;S.lon=r[0].lon;S.place=r[0].label;S.latSet=true;saveS();loadWeather();}});
@@ -1116,13 +1137,8 @@ async function autoFetch(force){
       say(`Loading monthly history… ${y.toLocaleDateString('en-IN',{month:'short',year:'numeric'})}`);
       const f=await monthTotals(y.getFullYear(),y.getMonth()+1);if(!f)break;
       Object.entries(f).forEach(([dd,v])=>{const key=y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(+dd);if(key<today&&(!DAILY[key]||DAILY[key].src!=='live')){DAILY[key]={kwh:v,src:'cloud'};got++;sum.totals++;}});saveDaily();renderAll();}
-    if(!got){const days=[...Array(30)].map((_,i)=>addDays(today,-i-1)).filter(x=>!DAILY[x]&&(!S.install||x>=S.install));const seen=new Map();let k=0;
-      for(const x of days){say(`Loading daily totals… ${++k}/${days.length}`);try{const f=await TS.flow(S.stationId,x);const v=num(f.generationValue??f.generationToday);if(v!=null){seen.set(v,(seen.get(v)||0)+1);DAILY[x]={kwh:v,src:'cloud'};sum.totals++;}}catch(e){if(e instanceof AuthErr)throw e;}
-        if(k===4&&[...seen.values()].some(c=>c>=4)){days.slice(0,4).forEach(z=>{if(DAILY[z]&&DAILY[z].src==='cloud')delete DAILY[z];});sum.totals=0;log('Past days give the same total as today: the cloud ignores the date here.');break;}
-        if(k%5===0){saveDaily();renderAll();}await sleep(250);}
-      saveDaily();}
-    // curves for the last week
-    if(S.histTpl){for(let k=1;k<=7;k++){const x=addDays(today,-k);const rec=await getDay(x);if(rec.cloud&&rec.cloud.length)continue;say(`Loading day curves… ${k}/7`);try{const s=await cloudCurve(x);if(s){rec.cloud=s.pts;sum.days++;if(rec.kwh==null)rec.kwh=dayKwh(x);await putDay(rec);}}catch(e){if(e instanceof AuthErr)throw e;}}}
+    if(!got)log('Daily totals: monthly history not available.');
+    if(S.histTpl){for(let k=1;k<=7;k++){const x=addDays(today,-k);const rec=await getDay(x);if(rec.cloud&&rec.cloud.length)continue;say(`Loading day curves… ${k}/7`);try{const s=await cloudCurve(x);if(s){rec.cloud=s.pts;sum.days++;if(rec.kwh==null)rec.kwh=dayKwh(x);await putDay(rec);}else log('No curve for '+x);}catch(e){if(e instanceof AuthErr)throw e;log('Curve '+x+': '+e.message);}}}
     S.autoAt=Date.now();saveS();
     const msg=`From TSUN: ${sum.curve?'today\'s curve ('+sum.curve+' points)':'no day curve'}, ${sum.days} past day curves, ${sum.totals} daily totals, ${sum.alarms} alarms.`;log(msg);toast(msg,6000);ST.fetchSum=msg;
   }catch(e){toast(e.message);log('auto fetch: '+e.message);}
@@ -1198,10 +1214,11 @@ $('inGo').onclick=doSignIn;$('inPass').onkeydown=e=>{if(e.key==='Enter')doSignIn
 $('btnOut').onclick=()=>{TOK=null;saveTok();S.pwHash='';S.keep=false;saveS();ST.cur={};showSignIn(true);renderAll();};
 $('stationSel').onchange=async e=>{const st=ST.stations.find(s=>String(s.id??s.stationId)===e.target.value);S.stationId=e.target.value;S.stationName=st?(st.name||st.stationName):'';S.devIds=[];S.histTpl=null;S.monTpl=null;S.alTpl=null;S.autoAt=0;saveS();await setupPlant(true).catch(er=>toast(er.message));poll(true);};
 $('histSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.hist=b.dataset.k;saveS();renderHist();};
-$('histFetch').onclick=async()=>{if(!S.stationId)return;$('histFetch').disabled=true;const n=S.hist==='y'?365:S.hist==='30'?30:7;let days=[...Array(n)].map((_,i)=>addDays(todayStr(),-i-1)).filter(d=>!DAILY[d]);const seen=new Map();let k=0;
-  try{for(const d of days){$('histNote').textContent=`${++k}/${days.length}`;try{const f=await TS.flow(S.stationId,d);const v=num(f.generationValue??f.generationToday);if(v!=null){seen.set(v,(seen.get(v)||0)+1);DAILY[d]={kwh:v,src:'cloud'};}}catch(e){if(e instanceof AuthErr)throw e;}if(k%5===0){saveDaily();renderHist();}await sleep(300);}
-    if(days.length>=4&&[...seen.values()].some(c=>c>=days.length*0.8)){days.forEach(d=>{if(DAILY[d]&&DAILY[d].src==='cloud')delete DAILY[d];});toast('The TSUN cloud does not give past days this way. History builds up while the app runs.',5000);}
-  }catch(e){toast(e.message);}saveDaily();$('histNote').textContent='';$('histFetch').disabled=false;renderHist();};
+$('histFetch').onclick=async()=>{if(!S.stationId)return;$('histFetch').disabled=true;const n=S.hist==='y'?12:S.hist==='30'?2:1;const d=new Date();let got=0;
+  try{for(let k=0;k<n;k++){const y=new Date(d.getFullYear(),d.getMonth()-k,1);$('histNote').textContent=y.toLocaleDateString('en-IN',{month:'short',year:'numeric'});
+    const f=await monthTotals(y.getFullYear(),y.getMonth()+1);if(!f){toast('Monthly history is not available from TSUN for this plant.');break;}
+    Object.entries(f).forEach(([dd,v])=>{const key=y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(+dd);if(key<todayStr()&&(!DAILY[key]||DAILY[key].src!=='live')){DAILY[key]={kwh:v,src:'cloud'};got++;}});saveDaily();renderHist();}
+    if(got)toast(got+' days loaded from TSUN');}catch(e){toast(e.message);}$('histNote').textContent='';$('histFetch').disabled=false;renderHist();};
 $('themeSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.theme=b.dataset.k;saveS();applyTheme();renderAll();};
 function applyTheme(){if(S.theme==='light')document.documentElement.setAttribute('data-theme','light');else document.documentElement.removeAttribute('data-theme');}
 [['sPanelW','panelW'],['sPanels','panels'],['sTariff','tariff'],['sLat','lat'],['sLon','lon'],['sVwarn','vWarn']].forEach(([id,k])=>{$(id).onchange=e=>{S[k]=Number(e.target.value);if(k==='panelW'||k==='panels')S.kwpManual=true;if(k==='tariff')S.tariffManual=true;if(k==='lat'||k==='lon'){S.latManual=true;S.place='';}if(k==='lat'||k==='lon'){S.latSet=true;loadWeather();}saveS();renderAll();};});
@@ -1225,7 +1242,7 @@ window.__resume=()=>{if(Date.now()-ST.lastPoll>4*60000)poll();};
   applyTheme();await IDB.open();
   if(S.ver!==APP_VER){ /* after an update: look again for anything not found before, and refetch curves */
     if(S.alTpl===false)S.alTpl=null;if(S.monTpl===false)S.monTpl=null;if(S.histTpl===false)S.histTpl=null;S.autoAt=0;
-    if(S.ver==='1.3'){const all=await IDB.all();for(const r of all){if(r.cloud&&r.cloud.length){r.cloud=[];await IDB.put(r);}}}
+    if(S.ver&&S.ver<'1.5'){Object.keys(DAILY).forEach(k=>{if(DAILY[k].src==='cloud')delete DAILY[k];});saveDaily();S.histTpl=null;S.monTpl=null;S.alTpl=null;const all=await IDB.all();for(const r of all){if(r.cloud&&r.cloud.length){r.cloud=[];await IDB.put(r);}}}
     S.ver=APP_VER;saveS();}
   if(S.stationName)$('plantName').textContent=S.stationName;
   const c0=S.devIds[0]&&DEVINFO[S.devIds[0].id];if(c0){ST.invs=S.devIds.filter(d=>DEVINFO[d.id]).map(d=>({dev:d,fields:DEVINFO[d.id].fields,dec:decode(DEVINFO[d.id].fields)}));ST.cur=combined()||{};ST.lastData=c0.t;}
