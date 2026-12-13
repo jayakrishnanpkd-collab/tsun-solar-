@@ -286,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='1.3';
+const APP_VER='1.4';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -407,11 +407,18 @@ const TS={
 function findSeries(j,date){
   const base=parseYmd(date).getTime();const out=[];
   const tOf=v=>{if(v==null)return null;if(typeof v==='number'){if(v>1e12)return v;if(v>1e9)return v*1000;return null;}const s=String(v);let m=s.match(/^(\d{1,2}):(\d{2})/);if(m)return base+(+m[1]*60+ +m[2])*60000;m=s.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);if(m)return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime();return null;};
-  const walk=(o,depth)=>{if(!o||depth>6)return;if(Array.isArray(o)){if(o.length>=5&&typeof o[0]==='object'&&o[0]){const keys=Object.keys(o[0]);const tk=keys.find(k=>/time|date|^x$|hour|collect/i.test(k));const pk=keys.find(k=>/power|^y$|value|generation/i.test(k)&&typeof num(o[0][k])==='number');if(tk&&pk){const pts=o.map(r=>[tOf(r[tk]),num(r[pk])]).filter(p=>p[0]&&p[1]!=null);if(pts.length>=5)out.push({key:pk,pts});}}o.forEach(x=>walk(x,depth+1));return;}
+  const walk=(o,depth)=>{if(!o||depth>6)return;if(Array.isArray(o)){if(o.length>=5&&typeof o[0]==='object'&&o[0]){const keys=Object.keys(o[0]);const tk=keys.find(k=>/time|date|^x$|hour|collect/i.test(k));const isN=k=>o.some(r=>r&&num(r[k])!=null);const pk=keys.find(k=>/power/i.test(k)&&!/total|rate|ratio|percent/i.test(k.replace(/generation/ig,''))&&isN(k))||keys.find(k=>/^y$|^value$/i.test(k)&&isN(k))||keys.find(k=>/generation|value/i.test(k)&&!/total/i.test(k)&&isN(k));if(tk&&pk){const pts=o.map(r=>[tOf(r[tk]),num(r[pk])]).filter(p=>p[0]&&p[1]!=null);if(pts.length>=5)out.push({key:pk,pts});}}o.forEach(x=>walk(x,depth+1));return;}
     if(typeof o==='object'){const ks=Object.keys(o);const xk=ks.find(k=>/^(x|xAxis|times?|dateList|timeList|xData)$/i.test(k)&&Array.isArray(o[k]));if(xk){ks.forEach(k=>{if(k!==xk&&Array.isArray(o[k])&&o[k].length===o[xk].length&&o[k].length>=5){const pts=o[xk].map((t,i)=>[tOf(t),num(o[k][i])]).filter(p=>p[0]&&p[1]!=null);if(pts.length>=5)out.push({key:k,pts});}});}ks.forEach(k=>walk(o[k],depth+1));}};
   walk(j,0);
-  out.sort((a,b)=>(/power|generation/i.test(b.key)?1:0)-(/power|generation/i.test(a.key)?1:0)||b.pts.length-a.pts.length);
-  return out[0]||null;
+  out.sort((a,b)=>(/power/i.test(b.key)?2:/generation/i.test(b.key)?1:0)-(/power/i.test(a.key)?2:/generation/i.test(a.key)?1:0)||b.pts.length-a.pts.length);
+  const best=out[0];if(!best)return null;
+  best.pts.sort((a,b)=>a[0]-b[0]);
+  const vals=best.pts.map(p=>p[1]);const mx=Math.max(...vals);const rated=(typeof ratedW==='function'&&ratedW())||1000;
+  const rising=vals.every((v,i)=>!i||v>=vals[i-1]-1e-6)&&vals[vals.length-1]>vals[0];
+  if(rising&&!/power/i.test(best.key)){ /* running kWh total: turn it into watts */
+    best.pts=best.pts.map((p,i)=>{if(!i)return[p[0],0];const dt=(p[0]-best.pts[i-1][0])/3600000;return[p[0],dt>0?Math.max(0,(p[1]-best.pts[i-1][1])/dt*1000):0];});best.key+=' (from kWh)';}
+  else if(mx>0&&mx<rated/100)best.pts=best.pts.map(p=>[p[0],p[1]*1000]),best.key+=' (kW)';
+  return best;
 }
 /* ================= device fields ================= */
 function flatten(raw){const out=[];((raw&&(raw.paramCategoryList||(raw.data&&raw.data.paramCategoryList)))||[]).forEach(c=>{(c.fieldList||[]).forEach(f=>out.push({cat:c.name||c.categoryName||c.title||'',key:f.key||f.name||f.label||f.storageName||'',sn:f.storageName||'',value:f.value,unit:f.unit||''}));});return out;}
@@ -515,11 +522,11 @@ async function poll(manual){
 function combined(){
   const invs=ST.invs;if(!invs.length)return null;const d0=invs[0].dec;
   const sum=k=>{let s=0,any=false;invs.forEach(x=>{const v=x.dec[k];if(v!=null){s+=v;any=true;}});return any?s:null;};
-  const pv=[];invs.forEach(x=>x.dec.pv.forEach(p=>pv.push(p)));
+  const pv=[];invs.forEach((x,k)=>x.dec.pv.forEach((p,j)=>pv.push(Object.assign({},p,{inv:k,j}))));
   let pac=sum('pac');const fl=ST.flow||{};
   const gp=num(fl.generationPower);if(pac==null&&gp!=null)pac=gp<50&&(d0.rated||1000)>=300&&gp>0&&gp<(d0.rated||1000)/1000*1.3?gp*1000:gp;
   let eday=sum('eday');const gv=num(fl.generationValue??fl.generationToday);if(eday==null&&gv!=null)eday=gv;
-  const pvday=pv.reduce((a,p)=>a+(p.day||0),0);
+  const pvday=pv.reduce((a,p)=>a+(p.day||0),0);if(pv.length&&!S.kwpManual&&S.pvInputs!==pv.length){S.pvInputs=pv.length;S.panels=pv.length;saveS();}
   return{pac,eday,pvday:pvday||null,etot:sum('etot'),vac:d0.vac,iac:sum('iac'),freq:d0.freq,temp:Math.max(...invs.map(x=>x.dec.temp??-99))>-99?Math.max(...invs.map(x=>x.dec.temp??-99)):null,
     pv,status:d0.status,rated:sum('rated'),signal:ST.signal,
     upd:num(fl.lastUpdateTime)?num(fl.lastUpdateTime)*1000:null,net:fl.networkStatus||''};
@@ -538,7 +545,7 @@ async function record(date){
 }
 
 /* ================= weather, sun, expected output ================= */
-const kWp=()=>(!S.kwpManual&&S.stationKwp)?S.stationKwp:((Number(S.panelW)||0)*(Number(S.panels)||0)/1000||1);
+const kWp=()=>{if(!S.kwpManual&&S.stationKwp)return S.stationKwp;const n=S.kwpManual?Number(S.panels):(S.pvInputs||Number(S.panels));return(Number(S.panelW)||0)*(n||0)/1000||1;};
 const ratedW=()=>ST.cur.rated||(ST.invs[0]&&ST.invs[0].dec.rated)||null;
 async function loadWeather(){
   const u=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&hourly=global_tilted_irradiance,temperature_2m,cloud_cover&current=temperature_2m,weather_code,cloud_cover,is_day&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&tilt=${S.tilt}&azimuth=${S.az}&past_days=60&forecast_days=3&timezone=auto&timeformat=unixtime`;
@@ -651,7 +658,7 @@ function renderPanels(r,rec){
   const life=isToday&&PLAY==null?(ST.cur.pv||[]).map(p=>p.tot):[];
   const panelSvg=`<svg class="panel" viewBox="0 0 84 70"><path d="M8 6h68l8 58H0z" fill="#fff"/><path d="M28 6l-6 58M56 6l6 58M4 26h76M2 45h80" stroke="rgba(0,0,0,.35)" stroke-width="2"/></svg>`;
   $('pvCards').innerHTML=pvs.length?pvs.map((p,i)=>`<div class="pv c${i%4}">${(p.p||0)>5?'<div class="shine"></div>':''}${panelSvg}
-     <div class="t">PANEL ${i+1}</div><div class="w">${fW(p.p)}</div><div class="va">${fmt(p.v,1)} V · ${fmt(p.i,2)} A</div>
+     <div class="t">${p.inv!=null&&S.devIds.length>1?`INVERTER ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`}</div><div class="w">${fW(p.p)}</div><div class="va">${fmt(p.v,1)} V · ${fmt(p.i,2)} A</div>
      <div class="kwh">Today <b>${fmt(p.day,2)}</b> kWh</div>${life[i]!=null?`<div class="va" style="opacity:.8">Lifetime ${fmt(life[i],0)} kWh</div>`:''}</div>`).join(''):'<div class="empty">No panel readings yet.</div>';
   let issue='';
   if(pvs.length>=2){const d=pvs.map(p=>p.day||0);const mx=Math.max(...d),mn=Math.min(...d);const gap=mx>0.3?(mx-mn)/mx*100:0;
@@ -956,10 +963,10 @@ function swaggerTemplates(doc,kind){
     const isAl=/(alarm|alert|fault|event)/.test(txt)&&/(list|page|query)/.test(txt);
     if(!(kind==='day'?isDay:kind==='month'?isMon:isAl))return;
     const t={m,p:base+p.replace(/\{([^}]+)\}/g,(_,n)=>/device/i.test(n)?'{did}':'{sid}'),q:{},b:null,src:'swagger'};
-    const val=n=>{const k=n.toLowerCase();if(/^(station|site|plant).*id$|^id$/.test(k))return'{sid}';if(/^device.*id$/.test(k))return'{did}';if(k==='year')return'{y}';if(k==='month')return'{m}';if(k==='day')return'{d}';
+    const val=n=>{const k=n.toLowerCase();if(/^(station|site|plant|system).*id$|^id$|^stationids?$/.test(k))return'{sid}';if(/^device.*id$/.test(k))return'{did}';if(k==='year')return'{y}';if(k==='month')return'{m}';if(k==='day')return'{d}';
       if(/start/.test(k))return'{start}';if(/end/.test(k))return'{end}';if(/date|time/.test(k))return kind==='month'?'{ym}':'{ymd}';if(k==='page'||k==='current'||k==='pagenum')return'1';if(/size/.test(k))return'50';if(k==='language')return'en';return null;};
-    (op.parameters||[]).forEach(pr=>{if(pr.in==='query'){const v=val(pr.name);if(v!=null)t.q[pr.name]=v;}else if(pr.in==='body'){t.b={stationId:'{sid}',siteId:'{sid}',deviceId:'{did}',date:kind==='month'?'{ym}':'{ymd}',year:'{y}',month:'{m}',day:'{d}',startTime:'{start}',endTime:'{end}',language:'en'};}});
-    if(op.requestBody&&!t.b)t.b={stationId:'{sid}',siteId:'{sid}',deviceId:'{did}',date:kind==='month'?'{ym}':'{ymd}',year:'{y}',month:'{m}',day:'{d}',startTime:'{start}',endTime:'{end}',language:'en'};
+    (op.parameters||[]).forEach(pr=>{if(pr.in==='query'){const v=val(pr.name);if(v!=null)t.q[pr.name]=v;}else if(pr.in==='body'){t.b={stationId:'{sid}',systemId:'{sid}',siteId:'{sid}',deviceId:'{did}',date:kind==='month'?'{ym}':'{ymd}',year:'{y}',month:'{m}',day:'{d}',startTime:'{start}',endTime:'{end}',language:'en'};}});
+    if(op.requestBody&&!t.b)t.b={stationId:'{sid}',systemId:'{sid}',siteId:'{sid}',deviceId:'{did}',date:kind==='month'?'{ym}':'{ymd}',year:'{y}',month:'{m}',day:'{d}',startTime:'{start}',endTime:'{end}',language:'en'};
     out.push(t);});});
   return out.slice(0,40);
 }
@@ -967,7 +974,7 @@ async function loadSwagger(){
   if(ST.swagger!==undefined)return ST.swagger;ST.swagger=null;
   for(const d of['/station-s/v2/api-docs','/station-s/v3/api-docs','/device-s/v2/api-docs','/device-s/v3/api-docs','/v2/api-docs','/v3/api-docs']){
     try{const r=await apiRaw('GET',d);DIAG.push({path:d,status:r.status,msg:r.msg});if(r.j&&r.j.paths){log('API description found at '+d+': '+Object.keys(r.j.paths).length+' paths');ST.swagger=ST.swagger||{paths:{},basePath:''};const pre=d.split('/v')[0];
-      Object.entries(r.j.paths).forEach(([p,o])=>{ST.swagger.paths[(r.j.basePath&&r.j.basePath!=='/'?r.j.basePath:pre)+p]=o;});}}catch(e){if(e instanceof AuthErr)throw e;}}
+      Object.entries(r.j.paths).forEach(([p,o])=>{ST.swagger.paths[((r.j.basePath&&r.j.basePath!=='/'?r.j.basePath:pre)+'/'+p).replace(/\/{2,}/g,'/')]=o;});}}catch(e){if(e instanceof AuthErr)throw e;}}
   if(ST.swagger){ST.swaggerList=Object.keys(ST.swagger.paths);log('History-like paths: '+ST.swaggerList.filter(p=>/statistic|history|chart|curve|power|energy|alarm|alert/i.test(p)).join(' | ').slice(0,1500));}
   return ST.swagger;
 }
@@ -991,7 +998,7 @@ async function cloudCurve(date,force){
 async function discoverCurve(date){
   const sw=await loadSwagger();const list=[...(sw?swaggerTemplates(sw,'day'):[]),...staticDayTemplates()];
   const hit=await tryTemplates(list,date,j=>findSeries(j,date),'Day curve');
-  if(hit){S.histTpl=hit.t;saveS();return hit.res;}
+  if(hit){S.histTpl=hit.t;saveS();log('Curve field: '+hit.res.key+', '+hit.res.pts.length+' points, sample '+JSON.stringify(hit.res.pts.slice(Math.floor(hit.res.pts.length/2),Math.floor(hit.res.pts.length/2)+2)));return hit.res;}
   S.histTpl=false;saveS();log('No day-curve address worked ('+list.length+' tried). The curve is built from the app\'s own readings.');return null;
 }
 async function monthTotals(y,m){
@@ -1007,7 +1014,7 @@ async function cloudAlerts(){
   if(S.alTpl===false)return null;
   const date=todayStr();let list=S.alTpl?[S.alTpl]:null;
   if(!list){const sw=await loadSwagger();list=[...(sw?swaggerTemplates(sw,'alert'):[]),
-    {m:'GET',p:'/station-s/station/alert/list',q:{stationId:'{sid}',page:'1',size:'50'}},{m:'POST',p:'/station-s/alert/query/list?page=1&size=50',b:{stationId:'{sid}'}},
+    {m:'GET',p:'/station-s/station/alert/list',q:{systemId:'{sid}',page:'1',size:'50'}},{m:'POST',p:'/station-s/station/alert/list?page=1&size=50',b:{systemId:'{sid}',stationId:'{sid}'}},{m:'GET',p:'/station-s/station/alert/latest',q:{systemId:'{sid}'}},{m:'GET',p:'/station-s/station/alert/list',q:{stationId:'{sid}',page:'1',size:'50'}},{m:'POST',p:'/station-s/alert/query/list?page=1&size=50',b:{stationId:'{sid}'}},
     {m:'POST',p:'/device-s/alert/query/list?page=1&size=50',b:{stationId:'{sid}',siteId:'{sid}'}},{m:'GET',p:'/station-s/alert/list/{sid}',q:{page:'1',size:'50'}},{m:'GET',p:'/device-s/device-monitor/alert/list',q:{siteId:'{sid}',page:'1',size:'50'}}];}
   const hit=await tryTemplates(list,date,j=>{const a=findAlerts(j);if(a)return a;const d=j&&j.data;const empty=(Array.isArray(d)&&!d.length)||(d&&Array.isArray(d.records)&&!d.records.length);return empty?[]:null;},'Alarm list');
   if(hit){S.alTpl=hit.t;saveS();ST.cloudAlerts=hit.res;localStorage.setItem('ts_calerts',JSON.stringify(hit.res));return hit.res;}
@@ -1024,7 +1031,7 @@ async function diagnostics(){
     await grab('devices','GET',`/station-s/${S.stationId}/device/common?page=1&size=200`);
     if(S.devIds[0]){await grab('device data','POST','/device-s/device-monitor/current-data',{language:'en',siteId:String(S.stationId),deviceId:String(S.devIds[0].id),needRealTimeDataFlag:true,tag:'version'});}
     if(!DIAG.length){ST.swagger=undefined;await loadSwagger();await tryTemplates(staticDayTemplates(),y,j=>null,'probe');}}
-  out.probes=DIAG.slice(-120);out.swaggerPaths=(ST.swaggerList||[]).slice(0,400);out.log=LOG.slice(-150);
+  out.probes=DIAG.slice(-120);out.swaggerPaths=(ST.swaggerList||[]).slice(0,400);if(ST.swagger){out.swaggerOps={};Object.entries(ST.swagger.paths).forEach(([p,o])=>{if(/statistic|history|alert|analysis|chart/i.test(p))out.swaggerOps[p]=Object.fromEntries(Object.entries(o).map(([m,x])=>[m,{summary:x.summary,params:(x.parameters||[]).map(q=>q.in+':'+q.name)}]));});}out.log=LOG.slice(-150);
   const txt=JSON.stringify(out,null,1).replace(/"(SN\d*|deviceSn|sn|serialNumber)"\s*:\s*"[^"]*"/g,'"$1":"***"');
   dl('tsun-diagnostics-'+todayStr()+'.json',txt,'application/json');
 }
@@ -1216,6 +1223,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
 window.__resume=()=>{if(Date.now()-ST.lastPoll>4*60000)poll();};
 (async function start(){
   applyTheme();await IDB.open();
+  if(S.ver!==APP_VER){ /* after an update: look again for anything not found before, and refetch curves */
+    if(S.alTpl===false)S.alTpl=null;if(S.monTpl===false)S.monTpl=null;if(S.histTpl===false)S.histTpl=null;S.autoAt=0;
+    if(S.ver==='1.3'){const all=await IDB.all();for(const r of all){if(r.cloud&&r.cloud.length){r.cloud=[];await IDB.put(r);}}}
+    S.ver=APP_VER;saveS();}
   if(S.stationName)$('plantName').textContent=S.stationName;
   const c0=S.devIds[0]&&DEVINFO[S.devIds[0].id];if(c0){ST.invs=S.devIds.filter(d=>DEVINFO[d.id]).map(d=>({dev:d,fields:DEVINFO[d.id].fields,dec:decode(DEVINFO[d.id].fields)}));ST.cur=combined()||{};ST.lastData=c0.t;}
   await renderAll();
