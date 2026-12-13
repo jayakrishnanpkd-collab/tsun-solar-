@@ -272,7 +272,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
     <div class="bar" style="margin:6px 0"><button class="btn sm" id="bkOut">Back up</button><button class="btn sm" id="bkIn">Restore</button><button class="btn sm" id="csvOut">Export CSV</button><input type="file" id="bkPick" accept=".json,application/json" hidden></div>
 
     <details style="margin-top:10px"><summary class="hint">Connection log</summary>
-      <div class="bar" style="margin:6px 0"><button class="btn sm" id="logShare">Share log</button><button class="btn sm" id="diagBtn">Send diagnostics</button><button class="btn sm" id="probeBtn">Find history again</button></div>
+      <div class="bar" style="margin:6px 0"><button class="btn sm" id="logShare">Share log</button><button class="btn sm" id="diagBtn">Send diagnostics</button><button class="btn sm" id="probeBtn">Reload all history</button></div>
       <pre class="log" id="log"></pre>
     </details>
   </div>
@@ -286,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='1.9';
+const APP_VER='2.0';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1000,6 +1000,12 @@ async function tryTemplates(list,date,parse,label){
     await sleep(120);}
   return null;
 }
+/* Addresses confirmed on the TSUN Smart server; used directly, no searching */
+const KNOWN={
+  day:{m:'GET',p:'/station-s/station/statistic/history/day/{sid}',q:{year:'{y}',month:'{m}',day:'{d}'}},
+  month:{m:'GET',p:'/station-s/station/statistic/history/month/{sid}',q:{year:'{y}',month:'{m}'}},
+  alarm:{m:'POST',p:'/station-s/station/alert/list',q:{page:'1',size:'50','order.direction':'DESC','order.property':'alertTime'},b:{endDay:'{ymd}',language:'en',plantIdList:['{sid}'],startDay:'{start30d}',systemIdList:['{sid}']}}};
+function useKnown(){let ch=false;if(!S.histTpl){S.histTpl=KNOWN.day;ch=true;}if(!S.monTpl){S.monTpl=KNOWN.month;ch=true;}if(!S.alTpl){S.alTpl=KNOWN.alarm;ch=true;}if(ch)saveS();}
 /* day curve: flow answer first, then remembered template, then discovery */
 /* TSUN's own total for a day (history/day answer: stationStatisticDay.generationValue) */
 function takeDayTotal(j,date){const d=j&&j.stationStatisticDay;if(!d)return;const v=num(d.generationValue);if(v==null)return;
@@ -1013,8 +1019,8 @@ function devDayPanels(list){ /* type 15 = microinverter, type 16 = panel input "
   return list.filter(x=>x.type===16).map(x=>{const m=String(x.sn).match(/^(.*)-(\d+)$/);const parent=m?m[1]:'';let inv=invOrder.indexOf(parent);if(inv<0)inv=[...new Set(list.filter(z=>z.type===15).map(z=>String(z.sn)))].indexOf(parent);return{day:num(x.genValue),inv:inv<0?0:inv,j:m?+m[2]-1:0,sn:x.sn};})
     .sort((a,b)=>a.inv-b.inv||a.j-b.j);}
 async function cloudCurve(date,force){
-  if(!S.stationId)return null;
-  try{const r=await apiRaw('GET',`/station-s/station/statistic/current/flow/${S.stationId}?year=${parseYmd(date).getFullYear()}&month=${parseYmd(date).getMonth()+1}&day=${parseYmd(date).getDate()}`);const s=r.j&&findSeries(r.j,date);if(s){if(!S.histTpl||S.histTpl.p!=='flow'){S.histTpl={p:'flow'};saveS();log('Day curve found inside the flow answer ('+s.key+')');}return s;}}catch(e){if(e instanceof AuthErr)throw e;}
+  if(!S.stationId)return null;useKnown();
+  if(S.histTpl&&S.histTpl.p!=='flow'){}else try{const r=await apiRaw('GET',`/station-s/station/statistic/current/flow/${S.stationId}?year=${parseYmd(date).getFullYear()}&month=${parseYmd(date).getMonth()+1}&day=${parseYmd(date).getDate()}`);const s=r.j&&findSeries(r.j,date);if(s){if(!S.histTpl||S.histTpl.p!=='flow'){S.histTpl={p:'flow'};saveS();log('Day curve found inside the flow answer ('+s.key+')');}return s;}}catch(e){if(e instanceof AuthErr)throw e;}
   if(S.histTpl&&S.histTpl.p!=='flow'){const u=tplUrl(S.histTpl,date);try{const r=await apiRaw(S.histTpl.m,u.p,u.b);if(r.j)takeDayTotal(r.j,date);const s=r.j&&findSeries(r.j,date);if(s)return s;}catch(e){if(e instanceof AuthErr)throw e;}return null;}
   if(S.histTpl===false&&!force)return null;
   return(await discoverCurve(date))||null;
@@ -1025,7 +1031,7 @@ async function discoverCurve(date){
   if(hit){S.histTpl=hit.t;saveS();log('Curve field: '+hit.res.key+', '+hit.res.pts.length+' points, sample '+JSON.stringify(hit.res.pts.slice(Math.floor(hit.res.pts.length/2),Math.floor(hit.res.pts.length/2)+2)));return hit.res;}
   S.histTpl=false;saveS();log('No day-curve address worked ('+list.length+' tried). The curve is built from the app\'s own readings.');return null;
 }
-async function monthTotals(y,m){
+async function monthTotals(y,m){useKnown();
   const date=y+'-'+pad(m)+'-01';
   if(S.monTpl){const u=tplUrl(S.monTpl,date);try{const r=await apiRaw(S.monTpl.m,u.p,u.b);if(r.status!==200||!r.j)return null;return findDaily(r.j,y,m)||{};}catch(e){if(e instanceof AuthErr)throw e;return null;}}
   if(S.monTpl===false)return null;
@@ -1034,7 +1040,7 @@ async function monthTotals(y,m){
   if(hit){S.monTpl=hit.t;saveS();return hit.res;}
   S.monTpl=false;saveS();log('No monthly-history address worked.');return null;
 }
-async function cloudAlerts(){
+async function cloudAlerts(){useKnown();
   if(S.alTpl===false)return null;
   const date=todayStr();let list=S.alTpl?[S.alTpl]:null;
   if(!list){const sw=await loadSwagger();const fromDef=alertBodyFromSchema(sw);const B=(b)=>({m:'POST',p:'/station-s/station/alert/list',q:{page:'1',size:'50','order.direction':'DESC','order.property':'alertTime'},b});
@@ -1163,9 +1169,14 @@ function findAlerts(j){
 }
 try{ST.saved=JSON.parse(localStorage.getItem('ts_saved')||'null');}catch(e){}
 try{ST.cloudAlerts=JSON.parse(localStorage.getItem('ts_calerts')||'null');}catch(e){}
-let fetching=false;
+let fetching=false;ST.fetchRun=0;
 async function autoFetch(force){
-  if(fetching||!S.stationId)return;fetching=true;const bar=$('fetchBar'),txt=$('fetchTxt');bar.hidden=false;
+  if(fetching||!S.stationId)return;
+  const run=++ST.fetchRun;const wd=setTimeout(()=>{if(ST.fetchRun===run){$('fetchBar').hidden=true;fetching=false;log('Loading took over 90 s; it continues quietly.');}},90000);
+  try{await autoFetchInner(force,run);}finally{clearTimeout(wd);}
+}
+async function autoFetchInner(force,run){
+  fetching=true;const bar=$('fetchBar'),txt=$('fetchTxt');bar.hidden=false;
   const say=t=>{txt.textContent=t;};const sum={curve:0,days:0,totals:0,alarms:0};
   try{
     say('Checking what the TSUN cloud offers…');const al=await cloudAlerts();sum.alarms=al?al.length:0;
@@ -1197,7 +1208,7 @@ async function autoFetch(force){
     S.autoAt=Date.now();saveS();
     const msg=`From TSUN: ${sum.curve?'today\'s curve ('+sum.curve+' points)':'no day curve'}, ${sum.totals} daily totals, ${sum.alarms} alarms. Past days load when you open them.`;log(msg);toast(msg,6000);ST.fetchSum=msg;
   }catch(e){toast(e.message);log('auto fetch: '+e.message);}
-  finally{fetching=false;bar.hidden=true;renderAll();}
+  finally{if(ST.fetchRun===run){fetching=false;bar.hidden=true;}renderAll();}
 }
 
 /* ---------- power flow from each panel ---------- */
@@ -1294,7 +1305,8 @@ $('sGeo').onclick=()=>{if(!navigator.geolocation){toast('Location not available'
 $('cSettings').addEventListener('toggle',()=>{if($('cSettings').open)$('log').textContent=LOG.join('\n');});
 $('logShare').onclick=()=>shareText('TSUN Solar '+APP_VER+'\n'+LOG.join('\n'),false);
 $('diagBtn').onclick=()=>diagnostics().catch(e=>toast(e.message));
-$('probeBtn').onclick=async()=>{S.histTpl=null;S.monTpl=null;S.alTpl=null;S.autoAt=0;ST.swagger=undefined;saveS();autoFetch(true);};
+$('probeBtn').onclick=async()=>{S.histTpl=KNOWN.day;S.monTpl=KNOWN.month;S.alTpl=KNOWN.alarm;S.monthsDone=[];S.autoAt=0;saveS();toast('Reloading history from TSUN…');autoFetch(true);};
+$('fetchBar').onclick=()=>{$('fetchBar').hidden=true;};
 function dl(name,text,mime){if(NB&&NB.shareFile)NB.shareFile(btoa(unescape(encodeURIComponent(text))),name,mime);else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();}}
 $('bkOut').onclick=async()=>{const days=await IDB.all();dl('tsun-backup-'+todayStr()+'.json',JSON.stringify({app:'tsun-solar',v:APP_VER,settings:Object.assign({},S,{pwHash:''}),daily:DAILY,events:EVENTS,days}),'application/json');};
 $('bkIn').onclick=()=>$('bkPick').click();
@@ -1307,6 +1319,7 @@ window.__resume=()=>{if(Date.now()-ST.lastPoll>4*60000)poll();};
   applyTheme();await IDB.open();
   if(S.ver!==APP_VER){ /* after an update: look again for anything not found before, and refetch curves */
     if(S.alTpl===false)S.alTpl=null;if(S.monTpl===false)S.monTpl=null;if(S.histTpl===false)S.histTpl=null;S.autoAt=0;
+    if(S.ver&&S.ver<'2.0'){S.histTpl=KNOWN.day;S.monTpl=KNOWN.month;if(!S.alTpl||!S.alTpl.b||!S.alTpl.b.plantIdList)S.alTpl=KNOWN.alarm;}
     if(S.ver&&S.ver<'1.6'){if(S.alTpl&&S.alTpl.b&&S.alTpl.b.stationGroupId)S.alTpl=null;}
     if(S.ver&&S.ver<'1.6'){Object.keys(DAILY).forEach(k=>{if(DAILY[k].src==='cloud')delete DAILY[k];});saveDaily();S.monTpl=null;}
     if(S.ver&&S.ver<'1.5'){Object.keys(DAILY).forEach(k=>{if(DAILY[k].src==='cloud')delete DAILY[k];});saveDaily();S.histTpl=null;S.monTpl=null;S.alTpl=null;const all=await IDB.all();for(const r of all){if(r.cloud&&r.cloud.length){r.cloud=[];await IDB.put(r);}}}
