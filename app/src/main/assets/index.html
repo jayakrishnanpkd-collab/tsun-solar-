@@ -286,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='1.5';
+const APP_VER='1.6';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -533,7 +533,8 @@ function combined(){
 }
 async function record(date){
   const c=combined();if(!c)return;ST.cur=c;
-  const now=Date.now();const dt=ST.devTime||c.upd;const t=dt&&dt<=now+120000&&now-dt<3*3600000&&ymd(new Date(dt))===date?dt:now;const rec=await getDay(date);
+  const now=Date.now();const dt=ST.devTime||c.upd;
+  if(dt&&ymd(new Date(dt))<date){c.eday=0;c.pac=0;c.pv.forEach(p=>{p.day=0;p.p=0;});ST.lastData=dt;ST.dataTime=dt;return;} /* data is from an earlier day */const t=dt&&dt<=now+120000&&now-dt<3*3600000&&ymd(new Date(dt))===date?dt:now;const rec=await getDay(date);
   const s={t,p:c.pac,e:c.eday,v:c.vac,f:c.freq,tc:c.temp,st:c.status,pv:c.pv.map(p=>[p.v,p.i,p.p,p.day])};
   const last=rec.samples[rec.samples.length-1];
   const same=last&&(last.t===t||(last.p===s.p&&last.e===s.e&&last.v===s.v&&t-last.t<4*60000));
@@ -611,7 +612,7 @@ function blendRate(){return Number(S.tariff)||0;}
 function energyFrom(pts){let e=0;for(let i=1;i<pts.length;i++){const dt=(pts[i][0]-pts[i-1][0])/3600000;if(dt>0&&dt<0.6&&pts[i][1]!=null&&pts[i-1][1]!=null)e+=(pts[i][1]+pts[i-1][1])/2*dt;}return e/1000;}
 async function dayData(date){const rec=await getDay(date);let pts=rec.samples.map(s=>[s.t,s.p]);
   if(rec.cloud&&rec.cloud.length){const own=new Set(pts.map(p=>Math.round(p[0]/300000)));rec.cloud.forEach(p=>{if(!own.has(Math.round(p[0]/300000)))pts.push(p);});pts.sort((a,b)=>a[0]-b[0]);}return{rec,pts};}
-function dayStats(rec,pts){const kwh=rec.kwh??dayKwh(rec.date)??(pts.length>3?energyFrom(pts):null);let peak=null,peakT=null;pts.forEach(p=>{if(p[1]!=null&&(peak==null||p[1]>peak)){peak=p[1];peakT=p[0];}});return{kwh,peak,peakT};}
+function dayStats(rec,pts){const past=rec.date<todayStr();const D=DAILY[rec.date];const kwh=(past&&D&&D.src==='tsun'?D.kwh:null)??(past?(D?D.kwh:null)??rec.kwh:rec.kwh??(D?D.kwh:null))??(pts.length>3?energyFrom(pts):null);let peak=null,peakT=null;pts.forEach(p=>{if(p[1]!=null&&(peak==null||p[1]>peak)){peak=p[1];peakT=p[0];}});return{kwh,peak,peakT};}
 function tripWindows(rec){const exp=expectedPts(rec.date);const out=[];let cur=null;const expAt=t=>{let b=null;exp.forEach(p=>{if(!b||Math.abs(p[0]-t)<Math.abs(b[0]-t))b=p;});return b?b[1]:0;};const s=rec.samples;
   for(let i=0;i<s.length;i++){const e=expAt(s[i].t);const down=(s[i].p===0)&&e>Math.max(80,kWp()*1000*0.12);
     if(down){if(!cur)cur={a:s[i].t,b:s[i].t,v:s[i].v,lost:0};cur.b=s[i].t;cur.v=Math.max(cur.v||0,s[i].v||0);const dt=i?Math.min(0.5,(s[i].t-s[i-1].t)/3600000):0.08;cur.lost+=e*dt/1000;}else if(cur){out.push(cur);cur=null;}}
@@ -654,12 +655,12 @@ function renderHero(rec,pts,r){
 }
 /* ---------- panels ---------- */
 function renderPanels(r,rec){
-  const pvs=r.pv||[];const isToday=rec.date===todayStr();
+  let pvs=r.pv||[];if(!pvs.length&&rec.devDay)pvs=devDayPanels(rec.devDay).map(p=>({day:p.day,inv:p.inv,j:p.j,p:null,v:null,i:null}));const isToday=rec.date===todayStr();
   const life=isToday&&PLAY==null?(ST.cur.pv||[]).map(p=>p.tot):[];
   const panelSvg=`<svg class="panel" viewBox="0 0 84 70"><path d="M8 6h68l8 58H0z" fill="#fff"/><path d="M28 6l-6 58M56 6l6 58M4 26h76M2 45h80" stroke="rgba(0,0,0,.35)" stroke-width="2"/></svg>`;
   $('pvCards').innerHTML=pvs.length?pvs.map((p,i)=>`<div class="pv c${i%4}">${(p.p||0)>5?'<div class="shine"></div>':''}${panelSvg}
-     <div class="t">${p.inv!=null&&S.devIds.length>1?`INVERTER ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`}</div><div class="w">${fW(p.p)}</div><div class="va">${fmt(p.v,1)} V · ${fmt(p.i,2)} A</div>
-     <div class="kwh">Today <b>${fmt(p.day,2)}</b> kWh</div>${life[i]!=null?`<div class="va" style="opacity:.8">Lifetime ${fmt(life[i],0)} kWh</div>`:''}</div>`).join(''):'<div class="empty">No panel readings yet.</div>';
+     <div class="t">${p.inv!=null&&S.devIds.length>1?`INVERTER ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`}</div><div class="w">${p.p!=null?fW(p.p):fmt(p.day,2)+' kWh'}</div><div class="va">${p.v!=null?fmt(p.v,1)+' V · '+fmt(p.i,2)+' A':'day total from TSUN'}</div>
+     <div class="kwh">${isToday?'Today':'That day'} <b>${fmt(p.day,2)}</b> kWh</div>${life[i]!=null?`<div class="va" style="opacity:.8">Lifetime ${fmt(life[i],0)} kWh</div>`:''}</div>`).join(''):'<div class="empty">No panel readings yet.</div>';
   let issue='';
   if(pvs.length>=2){const d=pvs.map(p=>p.day||0);const mx=Math.max(...d),mn=Math.min(...d);const gap=mx>0.3?(mx-mn)/mx*100:0;
     const vs=pvs.map(p=>p.v||0);
@@ -933,7 +934,7 @@ async function apiRaw(method,path,json){
 function tplFill(v,date,sid,did){
   if(typeof v!=='string')return v;const d=parseYmd(date);
   return v.replace(/\{sid\}/g,sid).replace(/\{did\}/g,did||'').replace(/\{y\}/g,d.getFullYear()).replace(/\{m\}/g,d.getMonth()+1).replace(/\{mm\}/g,pad(d.getMonth()+1)).replace(/\{d\}/g,d.getDate())
-    .replace(/\{ymd\}/g,date).replace(/\{ym\}/g,date.slice(0,7)).replace(/\{start\}/g,date+' 00:00:00').replace(/\{end\}/g,date+' 23:59:59').replace(/\{t0\}/g,String(d.getTime())).replace(/\{t30\}/g,String(d.getTime()-30*86400000)).replace(/\{start30\}/g,ymd(new Date(d.getTime()-30*86400000))+' 00:00:00').replace(/\{t1\}/g,String(d.getTime()+86399999));
+    .replace(/\{ymd\}/g,date).replace(/\{ym\}/g,date.slice(0,7)).replace(/\{start\}/g,date+' 00:00:00').replace(/\{end\}/g,date+' 23:59:59').replace(/\{t0\}/g,String(d.getTime())).replace(/\{start30d\}/g,ymd(new Date(d.getTime()-30*86400000))).replace(/\{t30\}/g,String(d.getTime()-30*86400000)).replace(/\{start30\}/g,ymd(new Date(d.getTime()-30*86400000))+' 00:00:00').replace(/\{t1\}/g,String(d.getTime()+86399999));
 }
 function tplUrl(t,date){const sid=S.stationId,did=(S.devIds[0]||{}).id;let p=tplFill(t.p,date,sid,did);const q=Object.entries(t.q||{}).map(([k,v])=>k+'='+encodeURIComponent(tplFill(v,date,sid,did)));if(q.length)p+=(p.includes('?')?'&':'?')+q.join('&');
   let b;if(t.b){b={};Object.entries(t.b).forEach(([k,v])=>b[k]=Array.isArray(v)?v.map(x=>{const f=tplFill(x,date,sid,did);return /^\d+$/.test(f)?Number(f):f;}):(()=>{const f=tplFill(v,date,sid,did);return typeof v==='string'&&/^\{(sid|did|t0|t1|t30)\}$/.test(v)&&/^\d+$/.test(f)?Number(f):f;})());}return{p,b};}
@@ -990,10 +991,21 @@ async function tryTemplates(list,date,parse,label){
   return null;
 }
 /* day curve: flow answer first, then remembered template, then discovery */
+/* TSUN's own total for a day (history/day answer: stationStatisticDay.generationValue) */
+function takeDayTotal(j,date){const d=j&&j.stationStatisticDay;if(!d)return;const v=num(d.generationValue);if(v==null)return;
+  const key=d.acceptDay&&/^\d{8}$/.test(d.acceptDay)?d.acceptDay.slice(0,4)+'-'+d.acceptDay.slice(4,6)+'-'+d.acceptDay.slice(6,8):date;if(key!==date)return;
+  if(key<todayStr()){DAILY[key]={kwh:v,src:'tsun'};saveDaily();getDay(key).then(rec=>{rec.kwh=v;putDay(rec);});}}
+/* kWh of each inverter and each panel input for one day */
+async function devDay(date){if(!S.stationId)return null;const d=parseYmd(date);
+  try{const r=await apiRaw('GET',`/station-s/station/statistic/layout/device/day/${S.stationId}?year=${d.getFullYear()}&month=${d.getMonth()+1}&day=${d.getDate()}`);if(r.status===200&&Array.isArray(r.j))return r.j;}catch(e){if(e instanceof AuthErr)throw e;}return null;}
+function devDayPanels(list){ /* type 15 = microinverter, type 16 = panel input "<sn>-1", "<sn>-2" */
+  if(!list||!list.length)return[];const invOrder=S.devIds.map(d=>String(d.sn||''));
+  return list.filter(x=>x.type===16).map(x=>{const m=String(x.sn).match(/^(.*)-(\d+)$/);const parent=m?m[1]:'';let inv=invOrder.indexOf(parent);if(inv<0)inv=[...new Set(list.filter(z=>z.type===15).map(z=>String(z.sn)))].indexOf(parent);return{day:num(x.genValue),inv:inv<0?0:inv,j:m?+m[2]-1:0,sn:x.sn};})
+    .sort((a,b)=>a.inv-b.inv||a.j-b.j);}
 async function cloudCurve(date,force){
   if(!S.stationId)return null;
   try{const r=await apiRaw('GET',`/station-s/station/statistic/current/flow/${S.stationId}?year=${parseYmd(date).getFullYear()}&month=${parseYmd(date).getMonth()+1}&day=${parseYmd(date).getDate()}`);const s=r.j&&findSeries(r.j,date);if(s){if(!S.histTpl||S.histTpl.p!=='flow'){S.histTpl={p:'flow'};saveS();log('Day curve found inside the flow answer ('+s.key+')');}return s;}}catch(e){if(e instanceof AuthErr)throw e;}
-  if(S.histTpl&&S.histTpl.p!=='flow'){const u=tplUrl(S.histTpl,date);try{const r=await apiRaw(S.histTpl.m,u.p,u.b);const s=r.j&&findSeries(r.j,date);if(s)return s;}catch(e){if(e instanceof AuthErr)throw e;}return null;}
+  if(S.histTpl&&S.histTpl.p!=='flow'){const u=tplUrl(S.histTpl,date);try{const r=await apiRaw(S.histTpl.m,u.p,u.b);if(r.j)takeDayTotal(r.j,date);const s=r.j&&findSeries(r.j,date);if(s)return s;}catch(e){if(e instanceof AuthErr)throw e;}return null;}
   if(S.histTpl===false&&!force)return null;
   return(await discoverCurve(date))||null;
 }
@@ -1028,7 +1040,10 @@ function alertBodyFromSchema(sw){
   try{const op=sw&&sw.paths['/station-s/station/alert/list']&&sw.paths['/station-s/station/alert/list'].post;if(!op)return null;const pr=(op.parameters||[]).find(x=>x.in==='body');const ref=pr&&pr.schema&&pr.schema.$ref;if(!ref)return null;
     const def=sw.defs[ref.split('/').pop()];if(!def||!def.properties)return null;const b={};ST.alertSchema=Object.keys(def.properties);
     Object.entries(def.properties).forEach(([k,v])=>{const n=k.toLowerCase();const arr=v.type==='array';
-      if(/(station|system|site|plant)/.test(n)&&/id/.test(n))b[k]=arr?['{sid}']:'{sid}';
+      if(/group/.test(n)){}else if(/(station|system|site|plant)/.test(n)&&/id/.test(n))b[k]=arr?['{sid}']:'{sid}';
+      else if(/group/.test(n)){}
+      else if(/^startday$/.test(n))b[k]='{start30d}';
+      else if(/^endday$/.test(n))b[k]='{ymd}';
       else if(/start.*(time|date)|begin/.test(n))b[k]=v.type==='integer'||v.format==='int64'?'{t30}':'{start30}';
       else if(/end.*(time|date)/.test(n))b[k]=v.type==='integer'||v.format==='int64'?'{t1}':'{end}';
       else if(/language|lan$/.test(n))b[k]='en';});
@@ -1103,6 +1118,13 @@ $('geoQ').onkeydown=e=>{if(e.key==='Enter')$('geoGo').click();};
 
 /* ---------- fetch everything available after sign-in ---------- */
 function findDaily(j,y,m){
+  const L=j&&j.stationStatisticDayDtoList;
+  if(Array.isArray(L)){const out={};L.forEach(r=>{let dd=null;const a=String(r.acceptDay||'');if(/^\d{8}$/.test(a)&&+a.slice(0,4)===y&&+a.slice(4,6)===m)dd=+a.slice(6,8);
+      else{const im=String(r.id||'').match(/_(\d{4})(\d{2})(\d{2})$/);if(im&&+im[1]===y&&+im[2]===m)dd=+im[3];else if(r.day&&(!r.month||+r.month===m))dd=+r.day;}
+      const v=num(r.generationValue);if(dd&&v!=null)out[dd]=v;});
+    if(Object.keys(out).length)return out;}
+  return findDailyGeneric(j,y,m);}
+function findDailyGeneric(j,y,m){
   const nd=new Date(y,m,0).getDate();const out={};const lim=kWp()*12;
   const dayOf=(v,i)=>{if(v==null)return i+1;const s=String(v);let mm=s.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);if(mm&&+mm[2]===m)return+mm[3];mm=s.match(/^(\d{1,2})$/);if(mm)return+mm[1];const t=parseTime(v);if(t){const d=new Date(t);if(d.getMonth()+1===m)return d.getDate();}return null;};
   const ok=vals=>vals.some(v=>v>0)&&vals.every(v=>v==null||(v>=0&&v<=lim));
@@ -1122,6 +1144,7 @@ function findAlerts(j){
   return best.list.slice(0,40).map(r=>{const lv=String(r.level??r.alertLevel??r.alarmLevel??r.grade??'');const st=String(r.status??r.alertStatus??r.state??'');
     return{t:best.tk?parseTime(r[best.tk]):null,m:String(r[best.nk]),dev:r.deviceSn||r.sn||r.deviceName||'',c:/1|serious|critical|fault|error/i.test(lv)?'bad':'warn',open:!/recover|resolved|closed|1$/i.test(st)};});
 }
+try{ST.saved=JSON.parse(localStorage.getItem('ts_saved')||'null');}catch(e){}
 try{ST.cloudAlerts=JSON.parse(localStorage.getItem('ts_calerts')||'null');}catch(e){}
 let fetching=false;
 async function autoFetch(force){
@@ -1138,7 +1161,8 @@ async function autoFetch(force){
       const f=await monthTotals(y.getFullYear(),y.getMonth()+1);if(!f)break;
       Object.entries(f).forEach(([dd,v])=>{const key=y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(+dd);if(key<today&&(!DAILY[key]||DAILY[key].src!=='live')){DAILY[key]={kwh:v,src:'cloud'};got++;sum.totals++;}});saveDaily();renderAll();}
     if(!got)log('Daily totals: monthly history not available.');
-    if(S.histTpl){for(let k=1;k<=7;k++){const x=addDays(today,-k);const rec=await getDay(x);if(rec.cloud&&rec.cloud.length)continue;say(`Loading day curves… ${k}/7`);try{const s=await cloudCurve(x);if(s){rec.cloud=s.pts;sum.days++;if(rec.kwh==null)rec.kwh=dayKwh(x);await putDay(rec);}else log('No curve for '+x);}catch(e){if(e instanceof AuthErr)throw e;log('Curve '+x+': '+e.message);}}}
+    if(S.histTpl){for(let k=1;k<=7;k++){const x=addDays(today,-k);const rec=await getDay(x);if(!rec.devDay){const dd=await devDay(x);if(dd){rec.devDay=dd;await putDay(rec);}}if(rec.cloud&&rec.cloud.length&&DAILY[x]&&DAILY[x].src==='tsun')continue;say(`Loading day curves… ${k}/7`);try{const s=await cloudCurve(x);if(s){rec.cloud=s.pts;sum.days++;if(rec.kwh==null)rec.kwh=dayKwh(x);await putDay(rec);}else log('No curve for '+x);}catch(e){if(e instanceof AuthErr)throw e;log('Curve '+x+': '+e.message);}}}
+    try{const r=await apiRaw('GET',`/station-s/station/statistic/energy-saved/${S.stationId}`);if(r.j&&r.j.emissionReductionCO2!=null){ST.saved=r.j;localStorage.setItem('ts_saved',JSON.stringify(r.j));}}catch(e){if(e instanceof AuthErr)throw e;}
     S.autoAt=Date.now();saveS();
     const msg=`From TSUN: ${sum.curve?'today\'s curve ('+sum.curve+' points)':'no day curve'}, ${sum.days} past day curves, ${sum.totals} daily totals, ${sum.alarms} alarms.`;log(msg);toast(msg,6000);ST.fetchSum=msg;
   }catch(e){toast(e.message);log('auto fetch: '+e.message);}
@@ -1179,7 +1203,7 @@ function renderYield(){
   const t=todayStr();const today=dayKwh(t)??ST.cur.eday;const mon=sumDaily(t.slice(0,7)),yr=sumDaily(t.slice(0,4));const life=ST.cur.etot;
   const tiles=[['Today',today,'#ff9f1c','#ff4d6d'],['This month',mon,'#3ab0ff','#7b5cff'],['This year',yr,'#22d3a6','#1166cc'],['Lifetime',life,'#f857a6','#a033ff']];
   $('yield').innerHTML=tiles.map(([k,v,a,b])=>`<div class="yt" style="background:linear-gradient(140deg,${a},${b})"><div class="k">${k}</div><div class="v">${fmt(v,v!=null&&v>=100?0:2)} <small style="font-size:12px">kWh</small></div><div class="s">${rupee((v||0)*blendRate())}</div></div>`).join('');
-  const L=life||0;$('eco').innerHTML=`<div><b>${fmt(L*0.72/1000,2)} t</b><small>CO₂ avoided</small></div><div><b>${fmt(L*0.72/21,0)}</b><small>tree-years</small></div><div><b>${fmt(L*0.4,0)} kg</b><small>coal saved</small></div>`;
+  const L=life||0;const es=ST.saved;if(es){$('eco').innerHTML=`<div><b>${fmt(es.emissionReductionCO2,2)} t</b><small>CO₂ avoided</small></div><div><b>${fmt(es.treesPlanted,0)}</b><small>trees planted</small></div><div><b>${fmt(es.standardCoalSaved,2)} t</b><small>coal saved</small></div>`;}else $('eco').innerHTML=`<div><b>${fmt(L*0.72/1000,2)} t</b><small>CO₂ avoided</small></div><div><b>${fmt(L*0.72/21,0)}</b><small>tree-years</small></div><div><b>${fmt(L*0.4,0)} kg</b><small>coal saved</small></div>`;
   $('yNote').textContent=S.install?'since '+parseYmd(S.install).toLocaleDateString('en-IN',{month:'short',year:'numeric'}):'';
 }
 /* ---------- weather ---------- */
@@ -1205,8 +1229,10 @@ function renderDevice(){
 
 /* ================= wiring ================= */
 function setDate(d){if(d>todayStr())d=todayStr();if(PLAY!=null||playT)stopPlay();ST.selDate=d;renderAll();
-  if(d!==todayStr())getDay(d).then(async rec=>{if(!rec.cloud||!rec.cloud.length){try{const s=await cloudCurve(d);if(s){rec.cloud=s.pts;await putDay(rec);if(ST.selDate===d)renderAll();}}catch(e){}}
-    if(!DAILY[d]&&S.stationId){try{const f=await TS.flow(S.stationId,d);const v=num(f.generationValue??f.generationToday);const tv=DAILY[todayStr()]&&DAILY[todayStr()].kwh;if(v!=null&&v!==tv){DAILY[d]={kwh:v,src:'cloud'};saveDaily();if(ST.selDate===d)renderAll();}}catch(e){}}});}
+  if(d!==todayStr()&&S.stationId)getDay(d).then(async rec=>{let ch=false;
+    if(!rec.cloud||!rec.cloud.length||!DAILY[d]||DAILY[d].src!=='tsun'){try{const s=await cloudCurve(d);if(s){rec=await getDay(d);rec.cloud=s.pts;ch=true;}}catch(e){}}
+    if(!rec.devDay){const dd=await devDay(d).catch(()=>null);if(dd){rec.devDay=dd;ch=true;}}
+    if(ch){await putDay(rec);if(ST.selDate===d)renderAll();}});}
 $('dPrev').onclick=()=>setDate(addDays(ST.selDate,-1));$('dNext').onclick=()=>setDate(addDays(ST.selDate,1));$('dToday').onclick=()=>setDate(todayStr());
 $('dSel').onchange=e=>{if(e.target.value)setDate(e.target.value);};
 $('btnRefresh').onclick=()=>poll(true);
@@ -1242,6 +1268,8 @@ window.__resume=()=>{if(Date.now()-ST.lastPoll>4*60000)poll();};
   applyTheme();await IDB.open();
   if(S.ver!==APP_VER){ /* after an update: look again for anything not found before, and refetch curves */
     if(S.alTpl===false)S.alTpl=null;if(S.monTpl===false)S.monTpl=null;if(S.histTpl===false)S.histTpl=null;S.autoAt=0;
+    if(S.ver&&S.ver<'1.6'){if(S.alTpl&&S.alTpl.b&&S.alTpl.b.stationGroupId)S.alTpl=null;}
+    if(S.ver&&S.ver<'1.6'){Object.keys(DAILY).forEach(k=>{if(DAILY[k].src==='cloud')delete DAILY[k];});saveDaily();S.monTpl=null;}
     if(S.ver&&S.ver<'1.5'){Object.keys(DAILY).forEach(k=>{if(DAILY[k].src==='cloud')delete DAILY[k];});saveDaily();S.histTpl=null;S.monTpl=null;S.alTpl=null;const all=await IDB.all();for(const r of all){if(r.cloud&&r.cloud.length){r.cloud=[];await IDB.put(r);}}}
     S.ver=APP_VER;saveS();}
   if(S.stationName)$('plantName').textContent=S.stationName;
