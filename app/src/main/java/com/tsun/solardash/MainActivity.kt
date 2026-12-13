@@ -231,7 +231,7 @@ class MainActivity : Activity() {
                 try {
                     val uri = writeShare(b64, name)
                     val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "image/png"
+                        type = if (name.endsWith(".gif")) "image/gif" else "image/png"
                         putExtra(Intent.EXTRA_STREAM, uri)
                         putExtra(Intent.EXTRA_TEXT, text)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
