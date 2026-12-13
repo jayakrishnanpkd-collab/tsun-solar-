@@ -272,7 +272,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
     <div class="bar" style="margin:6px 0"><button class="btn sm" id="bkOut">Back up</button><button class="btn sm" id="bkIn">Restore</button><button class="btn sm" id="csvOut">Export CSV</button><input type="file" id="bkPick" accept=".json,application/json" hidden></div>
 
     <details style="margin-top:10px"><summary class="hint">Connection log</summary>
-      <div class="bar" style="margin:6px 0"><button class="btn sm" id="logShare">Share log</button><button class="btn sm" id="probeBtn">Test history</button></div>
+      <div class="bar" style="margin:6px 0"><button class="btn sm" id="logShare">Share log</button><button class="btn sm" id="diagBtn">Send diagnostics</button><button class="btn sm" id="probeBtn">Find history again</button></div>
       <pre class="log" id="log"></pre>
     </details>
   </div>
@@ -286,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='1.2';
+const APP_VER='1.3';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -403,15 +403,6 @@ const TS={
   async comm(did){const j=await api('GET',`/device-s/device-monitor/get-communication/${did}`);return Array.isArray(j)?j:((j&&j.data)||[]);},
   async alerts(sid){return await api('GET',`/station-s/station/alert/list?stationId=${sid}&page=1&size=50`);}
 };
-/* History endpoints are not documented. These are tried in turn; the first that returns a time series is remembered. */
-const HIST_CANDS=[
-  ['GET','/station-s/station/statistic/electric/energy/analysis/{sid}/day?year={y}&month={m}&day={d}'],
-  ['GET','/station-s/station/electric/energy/analysis/{sid}/day?year={y}&month={m}&day={d}'],
-  ['GET','/station-s/electric/energy/analysis/{sid}/day?year={y}&month={m}&day={d}'],
-  ['GET','/station-s/station/statistic/electric/energy/analysis/{sid}/day?date={ymd}'],
-  ['GET','/station-s/station/statistic/power/{sid}/day?year={y}&month={m}&day={d}'],
-];
-function fillPath(p,sid,date){const d=parseYmd(date);return p.replace('{sid}',sid).replace('{y}',d.getFullYear()).replace('{m}',d.getMonth()+1).replace('{d}',d.getDate()).replace('{ymd}',date);}
 /* Find a time series anywhere in a JSON answer: arrays of objects with a time and a number, or parallel x/y arrays */
 function findSeries(j,date){
   const base=parseYmd(date).getTime();const out=[];
@@ -422,18 +413,6 @@ function findSeries(j,date){
   out.sort((a,b)=>(/power|generation/i.test(b.key)?1:0)-(/power|generation/i.test(a.key)?1:0)||b.pts.length-a.pts.length);
   return out[0]||null;
 }
-async function cloudCurve(date,force){
-  if(!S.stationId)return null;
-  const list=S.histCand!=null&&!force?[S.histCand]:HIST_CANDS.map((_,i)=>i);
-  for(const i of list){
-    if(S.histCand===-1&&!force)return null;
-    const[m,p]=HIST_CANDS[i];
-    try{const j=await api(m,fillPath(p,S.stationId,date));const s=findSeries(j,date);if(s){if(S.histCand!==i){S.histCand=i;saveS();log('History endpoint found: #'+i+' field '+s.key);}return s;}}catch(e){if(e instanceof AuthErr)throw e;}
-  }
-  if(force||S.histCand==null){S.histCand=-1;saveS();log('No history endpoint answered with a time series; the app builds the day curve from its own readings.');}
-  return null;
-}
-
 /* ================= device fields ================= */
 function flatten(raw){const out=[];((raw&&(raw.paramCategoryList||(raw.data&&raw.data.paramCategoryList)))||[]).forEach(c=>{(c.fieldList||[]).forEach(f=>out.push({cat:c.name||c.categoryName||c.title||'',key:f.key||f.name||f.label||f.storageName||'',sn:f.storageName||'',value:f.value,unit:f.unit||''}));});return out;}
 function fget(fields,...res){for(const re of res){const f=fields.find(x=>re.test(x.key)||re.test(x.sn));if(f&&f.value!=null&&f.value!=='')return f;}return null;}
@@ -522,6 +501,7 @@ async function poll(manual){
     saveDev();
     if(S.devIds[0]&&(!ST.signalAt||Date.now()-ST.signalAt>30*60000)){try{const c=await TS.comm(S.devIds[0].id);const sig=c.map(x=>num(x.signalIntensity)).find(v=>v!=null);ST.signal=sig??null;ST.signalAt=Date.now();}catch(e){if(e instanceof AuthErr)throw e;}}
     await record(today);
+    if(S.histTpl&&(!ST.curveAt||Date.now()-ST.curveAt>15*60000)){ST.curveAt=Date.now();try{const cs=await cloudCurve(today);if(cs){const rec=await getDay(today);rec.cloud=cs.pts;await putDay(rec);}}catch(e){if(e instanceof AuthErr)throw e;}}
     ST.lastPoll=Date.now();
     if(!ST.weather||Date.now()-ST.wxAt>3600000)loadWeather();
     runAlerts();
@@ -747,7 +727,7 @@ function renderHist(){
   if(vals.every(v=>v==null)){el.innerHTML='<div class="empty">No days yet. Press "Fetch missing days".</div>';$('histStats').innerHTML='';return;}
   const mx=niceMax(Math.max(...vals.map(v=>v||0),...(exp||[]).map(v=>v||0))*1.08);const bw=(W-L-R)/n;const Y=v=>T+(1-v/mx)*(H-T-B);
   let g=`<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc233"/><stop offset="1" stop-color="#ff5a3d"/></linearGradient><linearGradient id="bs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7b5cff"/><stop offset="1" stop-color="#3ab0ff"/></linearGradient></defs>`;
-  for(let i=0;i<=3;i++){const v=mx*i/3,y=Y(v);g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-4}" y="${y+3}" text-anchor="end">${fmt(v,mx<10?1:0)}</text>`;}
+  const dv=Math.abs(mx/5*10-Math.round(mx/5*10))<1e-6?5:4;for(let i=0;i<=dv;i++){const v=mx*i/dv,y=Y(v);g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-4}" y="${y+3}" text-anchor="end">${fmt(v,mx<10?1:0)}</text>`;}
   const every=Math.ceil(n/12);
   vals.forEach((v,i)=>{const x=L+i*bw;const sel=keys[i]===ST.selDate;if(v!=null)g+=`<rect x="${x+bw*.16}" y="${Y(v)}" width="${bw*.68}" height="${Math.max(1,Y(0)-Y(v))}" rx="${Math.min(6,bw*.2)}" fill="url(#${sel?'bs':'bg'})" data-i="${i}"/>`+(n<=7?`<text x="${x+bw/2}" y="${Y(v)-4}" text-anchor="middle" style="fill:var(--ink-2)">${fmt(v,1)}</text>`:'');
     if(exp&&exp[i]!=null)g+=`<line x1="${x+bw*.1}" x2="${x+bw*.9}" y1="${Y(exp[i])}" y2="${Y(exp[i])}" stroke="var(--ink-3)" stroke-width="2" stroke-dasharray="3 2"/>`;
@@ -930,14 +910,133 @@ class GifEnc{
   finish(){this.out.push(0x3B);let s='';const u=this.out;for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.slice(i,i+8192));return btoa(s);}
 }
 
+/* ================= history discovery (v1.3) ================= */
+/* The TSUN Smart cloud does not publish its history calls. The app finds them on the server:
+   1) a curve inside answers it already gets, 2) the server's own API description (Swagger) if exposed,
+   3) a list of likely addresses. Whatever works is remembered as a template. */
+async function apiRaw(method,path,json){
+  await ensureToken();
+  const h={'Authorization':'bearer '+TOK.a,'User-Agent':UA,'Accept':'application/json'};if(json!==undefined)h['Content-Type']='application/json';
+  const r=await http(method,API_BASE+path,h,json!==undefined?JSON.stringify(json):'');
+  if(r.status===401)throw new AuthErr('Token rejected');
+  let j=null;try{j=JSON.parse(r.text);}catch(e){}
+  const msg=j&&(j.message||j.msg||j.error||j.errorMsg||j.errMsg)||'';
+  return{status:r.status,text:r.text,j,msg:String(msg).slice(0,140),err:r.error};
+}
+function tplFill(v,date,sid,did){
+  if(typeof v!=='string')return v;const d=parseYmd(date);
+  return v.replace(/\{sid\}/g,sid).replace(/\{did\}/g,did||'').replace(/\{y\}/g,d.getFullYear()).replace(/\{m\}/g,d.getMonth()+1).replace(/\{mm\}/g,pad(d.getMonth()+1)).replace(/\{d\}/g,d.getDate())
+    .replace(/\{ymd\}/g,date).replace(/\{ym\}/g,date.slice(0,7)).replace(/\{start\}/g,date+' 00:00:00').replace(/\{end\}/g,date+' 23:59:59').replace(/\{t0\}/g,String(d.getTime())).replace(/\{t1\}/g,String(d.getTime()+86399999));
+}
+function tplUrl(t,date){const sid=S.stationId,did=(S.devIds[0]||{}).id;let p=tplFill(t.p,date,sid,did);const q=Object.entries(t.q||{}).map(([k,v])=>k+'='+encodeURIComponent(tplFill(v,date,sid,did)));if(q.length)p+=(p.includes('?')?'&':'?')+q.join('&');
+  let b;if(t.b){b={};Object.entries(t.b).forEach(([k,v])=>b[k]=tplFill(v,date,sid,did));}return{p,b};}
+const QV_DAY=[{year:'{y}',month:'{m}',day:'{d}'},{date:'{ymd}'},{time:'{ymd}'},{dateTime:'{ymd}'},{startTime:'{start}',endTime:'{end}'}];
+const QV_MON=[{year:'{y}',month:'{m}'},{date:'{ym}'},{time:'{ym}'}];
+function staticDayTemplates(){
+  const P=['/station-s/station/statistic/electric/energy/analysis/{sid}/day','/station-s/station/statistic/power/{sid}','/station-s/station/statistic/power/day/{sid}','/station-s/station/statistic/day/{sid}',
+    '/station-s/station/statistic/power/curve/{sid}','/station-s/station/statistic/generation/{sid}/day','/station-s/station/statistic/chart/{sid}/day','/station-s/station/{sid}/statistic/day','/station-s/station/statistic/electric/{sid}/day'];
+  const out=[];P.forEach(p=>QV_DAY.slice(0,3).forEach(q=>out.push({m:'GET',p,q})));
+  [['/station-s/station/statistic/power',{stationId:'{sid}',date:'{ymd}'}],['/station-s/station/statistic/day',{stationId:'{sid}',date:'{ymd}'}],
+   ['/device-s/device-monitor/history-data',{language:'en',siteId:'{sid}',deviceId:'{did}',date:'{ymd}',startTime:'{start}',endTime:'{end}'}],
+   ['/device-s/device-monitor/chart',{language:'en',siteId:'{sid}',deviceId:'{did}',date:'{ymd}'}],
+   ['/device-s/device-monitor/history',{language:'en',siteId:'{sid}',deviceId:'{did}',date:'{ymd}',startTime:'{start}',endTime:'{end}'}]].forEach(([p,b])=>out.push({m:'POST',p,b}));
+  return out;
+}
+function staticMonthTemplates(){
+  const P=['/station-s/station/statistic/electric/energy/analysis/{sid}/month','/station-s/station/statistic/month/{sid}','/station-s/station/statistic/energy/month/{sid}','/station-s/station/statistic/generation/{sid}/month','/station-s/station/{sid}/statistic/month'];
+  const out=[];P.forEach(p=>QV_MON.forEach(q=>out.push({m:'GET',p,q})));return out;
+}
+/* templates built from the server's API description, when it is exposed */
+function swaggerTemplates(doc,kind){
+  const out=[];const paths=doc.paths||{};const base=doc.basePath&&doc.basePath!=='/'?doc.basePath:'';
+  Object.entries(paths).forEach(([p,ops])=>{Object.entries(ops).forEach(([m,op])=>{m=m.toUpperCase();if(m!=='GET'&&m!=='POST')return;
+    const txt=(p+' '+(op.summary||'')+' '+(op.operationId||'')).toLowerCase();
+    const isDay=/(statistic|history|chart|curve|power|energy|generation|analysis)/.test(txt)&&/(day|curve|chart|power|time)/.test(txt)&&!/month|year|total|alarm|alert/.test(p.toLowerCase());
+    const isMon=/(statistic|history|chart|energy|generation|analysis)/.test(txt)&&/month/.test(txt);
+    const isAl=/(alarm|alert|fault|event)/.test(txt)&&/(list|page|query)/.test(txt);
+    if(!(kind==='day'?isDay:kind==='month'?isMon:isAl))return;
+    const t={m,p:base+p.replace(/\{([^}]+)\}/g,(_,n)=>/device/i.test(n)?'{did}':'{sid}'),q:{},b:null,src:'swagger'};
+    const val=n=>{const k=n.toLowerCase();if(/^(station|site|plant).*id$|^id$/.test(k))return'{sid}';if(/^device.*id$/.test(k))return'{did}';if(k==='year')return'{y}';if(k==='month')return'{m}';if(k==='day')return'{d}';
+      if(/start/.test(k))return'{start}';if(/end/.test(k))return'{end}';if(/date|time/.test(k))return kind==='month'?'{ym}':'{ymd}';if(k==='page'||k==='current'||k==='pagenum')return'1';if(/size/.test(k))return'50';if(k==='language')return'en';return null;};
+    (op.parameters||[]).forEach(pr=>{if(pr.in==='query'){const v=val(pr.name);if(v!=null)t.q[pr.name]=v;}else if(pr.in==='body'){t.b={stationId:'{sid}',siteId:'{sid}',deviceId:'{did}',date:kind==='month'?'{ym}':'{ymd}',year:'{y}',month:'{m}',day:'{d}',startTime:'{start}',endTime:'{end}',language:'en'};}});
+    if(op.requestBody&&!t.b)t.b={stationId:'{sid}',siteId:'{sid}',deviceId:'{did}',date:kind==='month'?'{ym}':'{ymd}',year:'{y}',month:'{m}',day:'{d}',startTime:'{start}',endTime:'{end}',language:'en'};
+    out.push(t);});});
+  return out.slice(0,40);
+}
+async function loadSwagger(){
+  if(ST.swagger!==undefined)return ST.swagger;ST.swagger=null;
+  for(const d of['/station-s/v2/api-docs','/station-s/v3/api-docs','/device-s/v2/api-docs','/device-s/v3/api-docs','/v2/api-docs','/v3/api-docs']){
+    try{const r=await apiRaw('GET',d);DIAG.push({path:d,status:r.status,msg:r.msg});if(r.j&&r.j.paths){log('API description found at '+d+': '+Object.keys(r.j.paths).length+' paths');ST.swagger=ST.swagger||{paths:{},basePath:''};const pre=d.split('/v')[0];
+      Object.entries(r.j.paths).forEach(([p,o])=>{ST.swagger.paths[(r.j.basePath&&r.j.basePath!=='/'?r.j.basePath:pre)+p]=o;});}}catch(e){if(e instanceof AuthErr)throw e;}}
+  if(ST.swagger){ST.swaggerList=Object.keys(ST.swagger.paths);log('History-like paths: '+ST.swaggerList.filter(p=>/statistic|history|chart|curve|power|energy|alarm|alert/i.test(p)).join(' | ').slice(0,1500));}
+  return ST.swagger;
+}
+const DIAG=[];
+async function tryTemplates(list,date,parse,label){
+  for(const t of list){const u=tplUrl(t,date);
+    try{const r=await apiRaw(t.m,u.p,u.b);DIAG.push({kind:label,m:t.m,path:u.p,body:u.b?1:0,status:r.status,msg:r.msg,keys:r.j&&typeof r.j==='object'?Object.keys(r.j.data&&typeof r.j.data==='object'&&!Array.isArray(r.j.data)?r.j.data:r.j).slice(0,12).join(','):'',len:r.text.length});
+      if(r.status===200&&r.j){const res=parse(r.j);if(res){log(label+' found: '+t.m+' '+u.p);return{t,res};}}}
+    catch(e){if(e instanceof AuthErr)throw e;}
+    await sleep(120);}
+  return null;
+}
+/* day curve: flow answer first, then remembered template, then discovery */
+async function cloudCurve(date,force){
+  if(!S.stationId)return null;
+  try{const r=await apiRaw('GET',`/station-s/station/statistic/current/flow/${S.stationId}?year=${parseYmd(date).getFullYear()}&month=${parseYmd(date).getMonth()+1}&day=${parseYmd(date).getDate()}`);const s=r.j&&findSeries(r.j,date);if(s){if(!S.histTpl||S.histTpl.p!=='flow'){S.histTpl={p:'flow'};saveS();log('Day curve found inside the flow answer ('+s.key+')');}return s;}}catch(e){if(e instanceof AuthErr)throw e;}
+  if(S.histTpl&&S.histTpl.p!=='flow'){const u=tplUrl(S.histTpl,date);try{const r=await apiRaw(S.histTpl.m,u.p,u.b);const s=r.j&&findSeries(r.j,date);if(s)return s;}catch(e){if(e instanceof AuthErr)throw e;}return null;}
+  if(S.histTpl===false&&!force)return null;
+  return(await discoverCurve(date))||null;
+}
+async function discoverCurve(date){
+  const sw=await loadSwagger();const list=[...(sw?swaggerTemplates(sw,'day'):[]),...staticDayTemplates()];
+  const hit=await tryTemplates(list,date,j=>findSeries(j,date),'Day curve');
+  if(hit){S.histTpl=hit.t;saveS();return hit.res;}
+  S.histTpl=false;saveS();log('No day-curve address worked ('+list.length+' tried). The curve is built from the app\'s own readings.');return null;
+}
+async function monthTotals(y,m){
+  const date=y+'-'+pad(m)+'-01';
+  if(S.monTpl){const u=tplUrl(S.monTpl,date);try{const r=await apiRaw(S.monTpl.m,u.p,u.b);return r.j?findDaily(r.j,y,m):null;}catch(e){if(e instanceof AuthErr)throw e;return null;}}
+  if(S.monTpl===false)return null;
+  const sw=await loadSwagger();const list=[...(sw?swaggerTemplates(sw,'month'):[]),...staticMonthTemplates()];
+  const hit=await tryTemplates(list,date,j=>{const f=findDaily(j,y,m);return f&&Object.keys(f).length?f:null;},'Monthly totals');
+  if(hit){S.monTpl=hit.t;saveS();return hit.res;}
+  S.monTpl=false;saveS();log('No monthly-history address worked.');return null;
+}
+async function cloudAlerts(){
+  if(S.alTpl===false)return null;
+  const date=todayStr();let list=S.alTpl?[S.alTpl]:null;
+  if(!list){const sw=await loadSwagger();list=[...(sw?swaggerTemplates(sw,'alert'):[]),
+    {m:'GET',p:'/station-s/station/alert/list',q:{stationId:'{sid}',page:'1',size:'50'}},{m:'POST',p:'/station-s/alert/query/list?page=1&size=50',b:{stationId:'{sid}'}},
+    {m:'POST',p:'/device-s/alert/query/list?page=1&size=50',b:{stationId:'{sid}',siteId:'{sid}'}},{m:'GET',p:'/station-s/alert/list/{sid}',q:{page:'1',size:'50'}},{m:'GET',p:'/device-s/device-monitor/alert/list',q:{siteId:'{sid}',page:'1',size:'50'}}];}
+  const hit=await tryTemplates(list,date,j=>{const a=findAlerts(j);if(a)return a;const d=j&&j.data;const empty=(Array.isArray(d)&&!d.length)||(d&&Array.isArray(d.records)&&!d.records.length);return empty?[]:null;},'Alarm list');
+  if(hit){S.alTpl=hit.t;saveS();ST.cloudAlerts=hit.res;localStorage.setItem('ts_calerts',JSON.stringify(hit.res));return hit.res;}
+  if(!S.alTpl){S.alTpl=false;saveS();}return null;
+}
+/* send everything needed to check the connection, with the password and tokens removed */
+async function diagnostics(){
+  toast('Collecting diagnostics…',4000);const out={app:APP_VER,when:new Date().toString(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,templates:{day:S.histTpl,month:S.monTpl,alarm:S.alTpl},calls:[]};
+  const grab=async(label,m,p,b)=>{try{const r=await apiRaw(m,p,b);out.calls.push({label,m,p,status:r.status,body:mask(r.text).slice(0,6000)});}catch(e){out.calls.push({label,p,error:e.message});}};
+  if(S.stationId){const y=addDays(todayStr(),-1),d=parseYmd(todayStr()),dy=parseYmd(y);
+    await grab('stations','POST','/station-s/station/query/list?page=1&size=20',{region:{nationId:null,level1:null,level2:null,level3:null,level4:null,level5:null},returnTag:true,powerTypeList:null});
+    await grab('flow today','GET',`/station-s/station/statistic/current/flow/${S.stationId}?year=${d.getFullYear()}&month=${d.getMonth()+1}&day=${d.getDate()}`);
+    await grab('flow yesterday','GET',`/station-s/station/statistic/current/flow/${S.stationId}?year=${dy.getFullYear()}&month=${dy.getMonth()+1}&day=${dy.getDate()}`);
+    await grab('devices','GET',`/station-s/${S.stationId}/device/common?page=1&size=200`);
+    if(S.devIds[0]){await grab('device data','POST','/device-s/device-monitor/current-data',{language:'en',siteId:String(S.stationId),deviceId:String(S.devIds[0].id),needRealTimeDataFlag:true,tag:'version'});}
+    if(!DIAG.length){ST.swagger=undefined;await loadSwagger();await tryTemplates(staticDayTemplates(),y,j=>null,'probe');}}
+  out.probes=DIAG.slice(-120);out.swaggerPaths=(ST.swaggerList||[]).slice(0,400);out.log=LOG.slice(-150);
+  const txt=JSON.stringify(out,null,1).replace(/"(SN\d*|deviceSn|sn|serialNumber)"\s*:\s*"[^"]*"/g,'"$1":"***"');
+  dl('tsun-diagnostics-'+todayStr()+'.json',txt,'application/json');
+}
+
 /* ================= v1.2 additions ================= */
 /* time of the reading, as the TSUN cloud reports it */
 function parseTime(v){
   if(v==null||v==='')return null;
   if(typeof v==='number'){if(v>1e12)return v;if(v>1e9)return v*1000;return null;}
   const s=String(v).trim();if(/^\d{10,13}$/.test(s))return parseTime(Number(s));
-  const m=s.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/);
-  if(m)return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime();
+  const m=s.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(Z|(?:UTC|GMT)?\s*([+-])(\d{1,2}):?(\d{2})?)?/i);
+  if(m){if(m[7]){const off=m[7].toUpperCase()==='Z'?0:(m[8]==='-'?-1:1)*((+m[9])*60+(+(m[10]||0)));return Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))-off*60000;}return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime();}
   return null;
 }
 function pickTime(raw,fields){
@@ -975,19 +1074,6 @@ $('geoGo').onclick=async()=>{const q=$('geoQ').value.trim();if(q.length<2)return
 $('geoQ').onkeydown=e=>{if(e.key==='Enter')$('geoGo').click();};
 
 /* ---------- fetch everything available after sign-in ---------- */
-const MONTH_CANDS=[
-  ['GET','/station-s/station/statistic/electric/energy/analysis/{sid}/month?year={y}&month={m}'],
-  ['GET','/station-s/station/electric/energy/analysis/{sid}/month?year={y}&month={m}'],
-  ['GET','/station-s/electric/energy/analysis/{sid}/month?year={y}&month={m}'],
-  ['GET','/station-s/station/statistic/electric/energy/analysis/{sid}/month?date={ym}'],
-];
-const ALERT_CANDS=[
-  ['GET','/station-s/station/alert/list?stationId={sid}&page=1&size=50'],
-  ['POST','/station-s/alert/query/list?page=1&size=50',{stationId:'{sid}'}],
-  ['POST','/device-s/alert/query/list?page=1&size=50',{stationId:'{sid}'}],
-  ['GET','/station-s/alert/list/{sid}?page=1&size=50'],
-  ['GET','/station-s/station/{sid}/alert/list?page=1&size=50'],
-];
 function findDaily(j,y,m){
   const nd=new Date(y,m,0).getDate();const out={};const lim=kWp()*12;
   const dayOf=(v,i)=>{if(v==null)return i+1;const s=String(v);let mm=s.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);if(mm&&+mm[2]===m)return+mm[3];mm=s.match(/^(\d{1,2})$/);if(mm)return+mm[1];const t=parseTime(v);if(t){const d=new Date(t);if(d.getMonth()+1===m)return d.getDate();}return null;};
@@ -1002,50 +1088,36 @@ function findDaily(j,y,m){
       ks.forEach(k=>walk(o[k],d+1));}};
   walk(j,0);return found;
 }
-async function monthTotals(y,m){
-  const list=S.monCand!=null&&S.monCand>=0?[S.monCand]:S.monCand===-1?[]:MONTH_CANDS.map((_,i)=>i);
-  for(const i of list){const[meth,p]=MONTH_CANDS[i];const path=p.replace('{sid}',S.stationId).replace('{y}',y).replace('{m}',m).replace('{ym}',y+'-'+pad(m));
-    try{const j=await api(meth,path);const f=findDaily(j,y,m);if(f&&Object.keys(f).length){if(S.monCand!==i){S.monCand=i;saveS();log('Monthly history endpoint found: #'+i);}return f;}}catch(e){if(e instanceof AuthErr)throw e;}}
-  if(S.monCand==null){S.monCand=-1;saveS();log('No monthly history endpoint answered.');}
-  return null;
-}
 function findAlerts(j){
   let best=null;const walk=(o,d)=>{if(!o||d>5)return;if(Array.isArray(o)){if(o.length&&typeof o[0]==='object'&&o[0]){const ks=Object.keys(o[0]);const nk=ks.find(k=>/alert.?name|alarm.?name|fault.?name|^name$|content|message|title|desc/i.test(k));const tk=ks.find(k=>/time|date/i.test(k));if(nk&&(!best||o.length>best.list.length))best={list:o,nk,tk};}o.forEach(x=>walk(x,d+1));return;}if(typeof o==='object')Object.values(o).forEach(v=>walk(v,d+1));};
   walk(j,0);if(!best)return null;
   return best.list.slice(0,40).map(r=>{const lv=String(r.level??r.alertLevel??r.alarmLevel??r.grade??'');const st=String(r.status??r.alertStatus??r.state??'');
     return{t:best.tk?parseTime(r[best.tk]):null,m:String(r[best.nk]),dev:r.deviceSn||r.sn||r.deviceName||'',c:/1|serious|critical|fault|error/i.test(lv)?'bad':'warn',open:!/recover|resolved|closed|1$/i.test(st)};});
 }
-async function cloudAlerts(){
-  const list=S.alCand!=null&&S.alCand>=0?[S.alCand]:S.alCand===-1?[]:ALERT_CANDS.map((_,i)=>i);
-  for(const i of list){const[meth,p,body]=ALERT_CANDS[i];const path=p.replace('{sid}',S.stationId);const b=body?JSON.parse(JSON.stringify(body).replace('{sid}',S.stationId)):undefined;
-    try{const j=await api(meth,path,b);const a=findAlerts(j);if(a){if(S.alCand!==i){S.alCand=i;saveS();log('Alarm list endpoint found: #'+i);}ST.cloudAlerts=a;localStorage.setItem('ts_calerts',JSON.stringify(a));return a;}
-      const empty=j&&(Array.isArray(j.data)&&!j.data.length||(j.data&&Array.isArray(j.data.records)&&!j.data.records.length)||j.total===0);if(empty){S.alCand=i;saveS();ST.cloudAlerts=[];return[];}}catch(e){if(e instanceof AuthErr)throw e;}}
-  if(S.alCand==null){S.alCand=-1;saveS();log('No alarm list endpoint answered.');}
-  return null;
-}
 try{ST.cloudAlerts=JSON.parse(localStorage.getItem('ts_calerts')||'null');}catch(e){}
 let fetching=false;
 async function autoFetch(force){
   if(fetching||!S.stationId)return;fetching=true;const bar=$('fetchBar'),txt=$('fetchTxt');bar.hidden=false;
-  const say=t=>{txt.textContent=t;};
+  const say=t=>{txt.textContent=t;};const sum={curve:0,days:0,totals:0,alarms:0};
   try{
-    say('Loading alarms…');await cloudAlerts();
+    say('Checking what the TSUN cloud offers…');const al=await cloudAlerts();sum.alarms=al?al.length:0;
     say('Loading today\'s curve…');const today=todayStr();
-    try{const s=await cloudCurve(today,force&&S.histCand==null);if(s){const rec=await getDay(today);rec.cloud=s.pts;await putDay(rec);}}catch(e){if(e instanceof AuthErr)throw e;}
+    try{const s=await cloudCurve(today,force);if(s){const rec=await getDay(today);rec.cloud=s.pts;await putDay(rec);sum.curve=s.pts.length;}}catch(e){if(e instanceof AuthErr)throw e;}
     // daily totals: monthly endpoint first, then day by day
     const d=new Date();let got=0;
     for(let k=0;k<12;k++){const y=new Date(d.getFullYear(),d.getMonth()-k,1);if(S.install&&ymd(new Date(y.getFullYear(),y.getMonth()+1,0))<S.install)break;
       say(`Loading monthly history… ${y.toLocaleDateString('en-IN',{month:'short',year:'numeric'})}`);
       const f=await monthTotals(y.getFullYear(),y.getMonth()+1);if(!f)break;
-      Object.entries(f).forEach(([dd,v])=>{const key=y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(+dd);if(key<today&&(!DAILY[key]||DAILY[key].src!=='live')){DAILY[key]={kwh:v,src:'cloud'};got++;}});saveDaily();renderAll();}
+      Object.entries(f).forEach(([dd,v])=>{const key=y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(+dd);if(key<today&&(!DAILY[key]||DAILY[key].src!=='live')){DAILY[key]={kwh:v,src:'cloud'};got++;sum.totals++;}});saveDaily();renderAll();}
     if(!got){const days=[...Array(30)].map((_,i)=>addDays(today,-i-1)).filter(x=>!DAILY[x]&&(!S.install||x>=S.install));const seen=new Map();let k=0;
-      for(const x of days){say(`Loading daily totals… ${++k}/${days.length}`);try{const f=await TS.flow(S.stationId,x);const v=num(f.generationValue??f.generationToday);if(v!=null){seen.set(v,(seen.get(v)||0)+1);DAILY[x]={kwh:v,src:'cloud'};}}catch(e){if(e instanceof AuthErr)throw e;}
-        if(k===4&&[...seen.values()].some(c=>c>=4)){days.slice(0,4).forEach(z=>{if(DAILY[z]&&DAILY[z].src==='cloud')delete DAILY[z];});log('Past days give the same total as today: the cloud ignores the date here.');break;}
+      for(const x of days){say(`Loading daily totals… ${++k}/${days.length}`);try{const f=await TS.flow(S.stationId,x);const v=num(f.generationValue??f.generationToday);if(v!=null){seen.set(v,(seen.get(v)||0)+1);DAILY[x]={kwh:v,src:'cloud'};sum.totals++;}}catch(e){if(e instanceof AuthErr)throw e;}
+        if(k===4&&[...seen.values()].some(c=>c>=4)){days.slice(0,4).forEach(z=>{if(DAILY[z]&&DAILY[z].src==='cloud')delete DAILY[z];});sum.totals=0;log('Past days give the same total as today: the cloud ignores the date here.');break;}
         if(k%5===0){saveDaily();renderAll();}await sleep(250);}
       saveDaily();}
     // curves for the last week
-    if(S.histCand!=null&&S.histCand>=0){for(let k=1;k<=7;k++){const x=addDays(today,-k);const rec=await getDay(x);if(rec.cloud&&rec.cloud.length)continue;say(`Loading day curves… ${k}/7`);try{const s=await cloudCurve(x);if(s){rec.cloud=s.pts;if(rec.kwh==null)rec.kwh=dayKwh(x);await putDay(rec);}}catch(e){if(e instanceof AuthErr)throw e;}}}
+    if(S.histTpl){for(let k=1;k<=7;k++){const x=addDays(today,-k);const rec=await getDay(x);if(rec.cloud&&rec.cloud.length)continue;say(`Loading day curves… ${k}/7`);try{const s=await cloudCurve(x);if(s){rec.cloud=s.pts;sum.days++;if(rec.kwh==null)rec.kwh=dayKwh(x);await putDay(rec);}}catch(e){if(e instanceof AuthErr)throw e;}}}
     S.autoAt=Date.now();saveS();
+    const msg=`From TSUN: ${sum.curve?'today\'s curve ('+sum.curve+' points)':'no day curve'}, ${sum.days} past day curves, ${sum.totals} daily totals, ${sum.alarms} alarms.`;log(msg);toast(msg,6000);ST.fetchSum=msg;
   }catch(e){toast(e.message);log('auto fetch: '+e.message);}
   finally{fetching=false;bar.hidden=true;renderAll();}
 }
@@ -1117,7 +1189,7 @@ $('dSel').onchange=e=>{if(e.target.value)setDate(e.target.value);};
 $('btnRefresh').onclick=()=>poll(true);
 $('inGo').onclick=doSignIn;$('inPass').onkeydown=e=>{if(e.key==='Enter')doSignIn();};
 $('btnOut').onclick=()=>{TOK=null;saveTok();S.pwHash='';S.keep=false;saveS();ST.cur={};showSignIn(true);renderAll();};
-$('stationSel').onchange=async e=>{const st=ST.stations.find(s=>String(s.id??s.stationId)===e.target.value);S.stationId=e.target.value;S.stationName=st?(st.name||st.stationName):'';S.devIds=[];S.histCand=null;saveS();await setupPlant(true).catch(er=>toast(er.message));poll(true);};
+$('stationSel').onchange=async e=>{const st=ST.stations.find(s=>String(s.id??s.stationId)===e.target.value);S.stationId=e.target.value;S.stationName=st?(st.name||st.stationName):'';S.devIds=[];S.histTpl=null;S.monTpl=null;S.alTpl=null;S.autoAt=0;saveS();await setupPlant(true).catch(er=>toast(er.message));poll(true);};
 $('histSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.hist=b.dataset.k;saveS();renderHist();};
 $('histFetch').onclick=async()=>{if(!S.stationId)return;$('histFetch').disabled=true;const n=S.hist==='y'?365:S.hist==='30'?30:7;let days=[...Array(n)].map((_,i)=>addDays(todayStr(),-i-1)).filter(d=>!DAILY[d]);const seen=new Map();let k=0;
   try{for(const d of days){$('histNote').textContent=`${++k}/${days.length}`;try{const f=await TS.flow(S.stationId,d);const v=num(f.generationValue??f.generationToday);if(v!=null){seen.set(v,(seen.get(v)||0)+1);DAILY[d]={kwh:v,src:'cloud'};}}catch(e){if(e instanceof AuthErr)throw e;}if(k%5===0){saveDaily();renderHist();}await sleep(300);}
@@ -1132,7 +1204,8 @@ $('sBg').onchange=e=>{S.bg=e.target.checked;saveS();if(NB&&NB.keepAlive)NB.keepA
 $('sGeo').onclick=()=>{if(!navigator.geolocation){toast('Location not available');return;}toast('Finding location…');navigator.geolocation.getCurrentPosition(p=>{S.lat=+p.coords.latitude.toFixed(4);S.lon=+p.coords.longitude.toFixed(4);S.latSet=true;saveS();loadWeather();renderSettings();toast('Location set');},e=>toast('Location refused'),{timeout:15000});};
 $('cSettings').addEventListener('toggle',()=>{if($('cSettings').open)$('log').textContent=LOG.join('\n');});
 $('logShare').onclick=()=>shareText('TSUN Solar '+APP_VER+'\n'+LOG.join('\n'),false);
-$('probeBtn').onclick=async()=>{toast('Testing…');try{const s=await cloudCurve(addDays(todayStr(),-1),true);toast(s?'History found: '+s.pts.length+' points':'No history endpoint found',4000);}catch(e){toast(e.message);}$('log').textContent=LOG.join('\n');};
+$('diagBtn').onclick=()=>diagnostics().catch(e=>toast(e.message));
+$('probeBtn').onclick=async()=>{S.histTpl=null;S.monTpl=null;S.alTpl=null;S.autoAt=0;ST.swagger=undefined;saveS();autoFetch(true);};
 function dl(name,text,mime){if(NB&&NB.shareFile)NB.shareFile(btoa(unescape(encodeURIComponent(text))),name,mime);else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();}}
 $('bkOut').onclick=async()=>{const days=await IDB.all();dl('tsun-backup-'+todayStr()+'.json',JSON.stringify({app:'tsun-solar',v:APP_VER,settings:Object.assign({},S,{pwHash:''}),daily:DAILY,events:EVENTS,days}),'application/json');};
 $('bkIn').onclick=()=>$('bkPick').click();
