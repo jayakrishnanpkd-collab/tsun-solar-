@@ -286,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='1.6';
+const APP_VER='1.7';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -618,11 +618,20 @@ function tripWindows(rec){const exp=expectedPts(rec.date);const out=[];let cur=n
     if(down){if(!cur)cur={a:s[i].t,b:s[i].t,v:s[i].v,lost:0};cur.b=s[i].t;cur.v=Math.max(cur.v||0,s[i].v||0);const dt=i?Math.min(0.5,(s[i].t-s[i-1].t)/3600000):0.08;cur.lost+=e*dt/1000;}else if(cur){out.push(cur);cur=null;}}
   if(cur)out.push(cur);return out;}
 /* the reading shown for the selected day (live for today, last sample for past days, or a sample while playing) */
+const _PL=new Map();
+function PL(rec){
+  if(rec.samples&&rec.samples.length>=3)return rec.samples;
+  const c=(rec.cloud||[]).filter(p=>p[1]!=null).sort((a,b)=>a[0]-b[0]);if(c.length<3)return rec.samples||[];
+  const key=rec.date+':'+c.length+':'+(rec.devDay?rec.devDay.length:0);if(_PL.has(key))return _PL.get(key);
+  const pan=devDayPanels(rec.devDay);const tot=pan.reduce((a,x)=>a+(x.day||0),0);const eTot=dayStats(rec,c).kwh||energyFrom(c);const eAll=energyFrom(c)||1;
+  let e=0;const out=c.map((p,i)=>{if(i){const dt=(p[0]-c[i-1][0])/3600000;if(dt>0&&dt<0.6)e+=(p[1]+c[i-1][1])/2*dt/1000;}const f=e/eAll;
+    return{t:p[0],p:p[1],e:+(f*eTot).toFixed(2),v:null,f:null,tc:null,pv:pan.map(x=>{const sh=tot>0?(x.day||0)/tot:1/pan.length;return[null,null,Math.round(p[1]*sh/0.96),+((x.day||0)*f).toFixed(2),x.inv,x.j];}),syn:1};});
+  _PL.set(key,out);return out;}
 function viewReading(rec,idx){
   const isToday=rec.date===todayStr();
-  if(idx!=null&&rec.samples[idx]){const s=rec.samples[idx];return{t:s.t,pac:s.p,e:s.e,v:s.v,f:s.f,i:null,tc:s.tc,pv:(s.pv||[]).map(a=>({v:a[0],i:a[1],p:a[2],day:a[3]}))};}
+  if(idx!=null&&PL(rec)[idx]){const s=PL(rec)[idx];return{t:s.t,pac:s.p,e:s.e,v:s.v,f:s.f,i:null,tc:s.tc,pv:(s.pv||[]).map(a=>({v:a[0],i:a[1],p:a[2],day:a[3],inv:a[4]??undefined,j:a[5]??undefined}))};}
   if(isToday&&ST.cur&&ST.cur.pv)return{t:ST.lastData,pac:ST.cur.pac,e:ST.cur.eday,v:ST.cur.vac,f:ST.cur.freq,i:ST.cur.iac,tc:ST.cur.temp,pv:ST.cur.pv,live:1};
-  const s=rec.samples[rec.samples.length-1];if(s)return{t:s.t,pac:s.p,e:s.e,v:s.v,f:s.f,tc:s.tc,pv:(s.pv||[]).map(a=>({v:a[0],i:a[1],p:a[2],day:a[3]}))};
+  const s=rec.samples[rec.samples.length-1];if(s)return{t:s.t,pac:s.p,e:s.e,v:s.v,f:s.f,tc:s.tc,pv:(s.pv||[]).map(a=>({v:a[0],i:a[1],p:a[2],day:a[3],inv:a[4]??undefined,j:a[5]??undefined}))};
   return{pac:null,pv:[]};
 }
 let PLAY=null;
@@ -658,7 +667,7 @@ function renderPanels(r,rec){
   let pvs=r.pv||[];if(!pvs.length&&rec.devDay)pvs=devDayPanels(rec.devDay).map(p=>({day:p.day,inv:p.inv,j:p.j,p:null,v:null,i:null}));const isToday=rec.date===todayStr();
   const life=isToday&&PLAY==null?(ST.cur.pv||[]).map(p=>p.tot):[];
   const panelSvg=`<svg class="panel" viewBox="0 0 84 70"><path d="M8 6h68l8 58H0z" fill="#fff"/><path d="M28 6l-6 58M56 6l6 58M4 26h76M2 45h80" stroke="rgba(0,0,0,.35)" stroke-width="2"/></svg>`;
-  $('pvCards').innerHTML=pvs.length?pvs.map((p,i)=>`<div class="pv c${i%4}">${(p.p||0)>5?'<div class="shine"></div>':''}${panelSvg}
+  $('pvCards').innerHTML=pvs.length?pvs.map((p,i)=>`<div class="pv c${(p.inv??i)%4}">${(p.p||0)>5?'<div class="shine"></div>':''}${panelSvg}
      <div class="t">${p.inv!=null&&S.devIds.length>1?`INVERTER ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`}</div><div class="w">${p.p!=null?fW(p.p):fmt(p.day,2)+' kWh'}</div><div class="va">${p.v!=null?fmt(p.v,1)+' V · '+fmt(p.i,2)+' A':'day total from TSUN'}</div>
      <div class="kwh">${isToday?'Today':'That day'} <b>${fmt(p.day,2)}</b> kWh</div>${life[i]!=null?`<div class="va" style="opacity:.8">Lifetime ${fmt(life[i],0)} kWh</div>`:''}</div>`).join(''):'<div class="empty">No panel readings yet.</div>';
   let issue='';
@@ -696,9 +705,9 @@ function renderCurve(rec,pts){
   $('curveChips').innerHTML=Object.entries(defs).map(([k,d])=>`<button class="chip" data-k="${k}" aria-pressed="${S.curve.includes(k)}" style="${S.curve.includes(k)?'border-color:'+d.c:''}">${d.n}</button>`).join('');
   $('curveChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const k=b.dataset.k;const i=S.curve.indexOf(k);if(i>=0)S.curve.splice(i,1);else S.curve.push(k);saveS();renderCurve(rec,pts);});
   const st=sunTimes(rec.date);const x0=Math.min(st.rise,...pts.map(p=>p[0]))-1800000,x1=Math.max(st.set,...pts.map(p=>p[0]))+1800000;
-  areaChart($('curve'),{series:S.curve.filter(k=>defs[k]).map(k=>defs[k]),x0,x1,mark:PLAY!=null&&rec.samples[PLAY]?rec.samples[PLAY].t:null});
+  areaChart($('curve'),{series:S.curve.filter(k=>defs[k]).map(k=>defs[k]),x0,x1,mark:PLAY!=null&&PL(rec)[PLAY]?PL(rec)[PLAY].t:null});
   const ds=dayStats(rec,pts);$('curveNote').textContent=ds.peak!=null?'peak '+fW(ds.peak)+' at '+hm(ds.peakT):'';
-  $('scrub').max=Math.max(0,rec.samples.length-1);
+  $('scrub').max=Math.max(0,PL(rec).length-1);
 }
 function niceMax(v){if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));const n=v/p;return([1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(s=>n<=s+1e-9)||10)*p;}
 function areaChart(el,o){
@@ -782,10 +791,10 @@ function renderSettings(){
 /* ---------- play the day ---------- */
 let playT=null;
 function stopPlay(){clearInterval(playT);playT=null;PLAY=null;$('playBtn').innerHTML='&#9654; Play the day';$('scrub').hidden=true;$('playInfo').textContent='';renderAll();}
-$('playBtn').onclick=()=>{const rec=ST.dayRec;if(playT||PLAY!=null){stopPlay();return;}if(!rec||rec.samples.length<3){toast('Not enough readings for this day yet.');return;}
-  $('playBtn').innerHTML='&#9632; Stop';$('scrub').hidden=false;PLAY=0;const step=Math.max(1,Math.round(rec.samples.length/90));
-  playT=setInterval(()=>{if(PLAY>=rec.samples.length-1){clearInterval(playT);playT=null;return;}PLAY=Math.min(rec.samples.length-1,PLAY+step);$('scrub').value=PLAY;$('playInfo').textContent=hm(rec.samples[PLAY].t);renderAll();},110);};
-$('scrub').oninput=e=>{clearInterval(playT);playT=null;PLAY=Number(e.target.value);$('playInfo').textContent=hm(ST.dayRec.samples[PLAY].t);renderAll();};
+$('playBtn').onclick=()=>{const rec=ST.dayRec;if(playT||PLAY!=null){stopPlay();return;}const L=rec?PL(rec):[];if(L.length<3){toast('No readings for this day yet.');return;}
+  $('playBtn').innerHTML='&#9632; Stop';$('scrub').hidden=false;$('scrub').max=L.length-1;PLAY=0;const step=Math.max(1,Math.round(L.length/90));
+  playT=setInterval(()=>{if(PLAY>=L.length-1){clearInterval(playT);playT=null;return;}PLAY=Math.min(L.length-1,PLAY+step);$('scrub').value=PLAY;$('playInfo').textContent=hm(L[PLAY].t);renderAll();},110);};
+$('scrub').oninput=e=>{clearInterval(playT);playT=null;PLAY=Number(e.target.value);const L=PL(ST.dayRec);if(L[PLAY])$('playInfo').textContent=hm(L[PLAY].t);renderAll();};
 
 /* ================= share ================= */
 function reportText(date,rec,pts){
@@ -876,7 +885,7 @@ function drawCard(o){
 }
 /* ---------- animated GIF of the day ---------- */
 function gifFrame(x,W,H,rec,pts,i){
-  const s=rec.samples[i];bgFill(x,W,H);const p=s.p||0;const rated=ratedW()||1000;
+  const s=PL(rec)[i];bgFill(x,W,H);const p=s.p||0;const rated=ratedW()||1000;
   x.fillStyle=PAL.ink;x.font=F(38,'700','Barlow Condensed');x.fillText(S.stationName||'TSUN Solar',28,52,W-56);
   x.fillStyle=PAL.i3;x.font=F(22);x.fillText(parseYmd(rec.date).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),28,82);
   x.textAlign='right';x.fillStyle='#ffd54a';x.font=F(34,'600','IBM Plex Mono');x.fillText(hm(s.t),W-28,84);x.textAlign='left';
@@ -887,16 +896,16 @@ function gifFrame(x,W,H,rec,pts,i){
   // ring with power
   drawRing(x,W/2,350,88,Math.min(1,p/rated),18);x.textAlign='center';x.fillStyle=PAL.ink;x.font=F(46,'600','IBM Plex Mono');x.fillText(p>=1000?fmt(p/1000,2):fmt(p,0),W/2,360);x.fillStyle=PAL.i3;x.font=F(20);x.fillText(p>=1000?'kW now':'W now',W/2,390);
   // energy counter and voltage
-  x.font=F(20);x.fillText('ENERGY',110,470);x.fillText('GRID',W-110,470);x.fillStyle=PAL.ink;x.font=F(34,'600','IBM Plex Mono');x.fillText(fmt(s.e,2)+' kWh',110,508);x.fillText(fmt(s.v,0)+' V',W-110,508);x.textAlign='left';
+  x.font=F(20);x.fillText('ENERGY',110,470);x.fillText('GRID',W-110,470);x.fillStyle=PAL.ink;x.font=F(34,'600','IBM Plex Mono');x.fillText(fmt(s.e,2)+' kWh',110,508);x.fillText(s.v!=null?fmt(s.v,0)+' V':'--',W-110,508);x.textAlign='left';
   // panels
   (s.pv||[]).forEach((a,k)=>{const bw=(W-56-(s.pv.length-1)*12)/s.pv.length;const X0=28+k*(bw+12);const g=x.createLinearGradient(X0,0,X0+bw,0);g.addColorStop(0,PVG[k%4][0]);g.addColorStop(1,PVG[k%4][1]);x.fillStyle=g;rr(x,X0,532,bw,62,14);x.fill();
     x.fillStyle='#fff';x.font=F(18,'700','Barlow Condensed');x.fillText('PANEL '+(k+1),X0+12,556);x.font=F(26,'600','IBM Plex Mono');x.fillText(fW(a[2]),X0+12,584);});
   drawCurve(x,40,612,W-80,120,rec,pts,s.t);
 }
 async function makeGif(prog){
-  const rec=ST.dayRec,pts=ST.dayPts;if(!rec||rec.samples.length<4)throw new Error('Not enough readings for this day yet.');
+  const rec=ST.dayRec,pts=ST.dayPts;const L=rec?PL(rec):[];if(L.length<4)throw new Error('No readings for this day yet.');
   const W=480,H=780;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d',{willReadFrequently:true});
-  const n=Math.min(48,rec.samples.length);const idx=[...Array(n)].map((_,k)=>Math.round(k*(rec.samples.length-1)/(n-1)));
+  const n=Math.min(48,L.length);const idx=[...Array(n)].map((_,k)=>Math.round(k*(L.length-1)/(n-1)));
   const enc=new GifEnc(W,H);
   for(let k=0;k<idx.length;k++){gifFrame(x,W,H,rec,pts,idx[k]);enc.add(x.getImageData(0,0,W,H).data,k===idx.length-1?250:12);if(k%4===0){prog(Math.round(k/idx.length*100));await sleep(0);}}
   return enc.finish();
@@ -1161,19 +1170,26 @@ async function autoFetch(force){
       const f=await monthTotals(y.getFullYear(),y.getMonth()+1);if(!f)break;
       Object.entries(f).forEach(([dd,v])=>{const key=y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(+dd);if(key<today&&(!DAILY[key]||DAILY[key].src!=='live')){DAILY[key]={kwh:v,src:'cloud'};got++;sum.totals++;}});saveDaily();renderAll();}
     if(!got)log('Daily totals: monthly history not available.');
-    if(S.histTpl){for(let k=1;k<=7;k++){const x=addDays(today,-k);const rec=await getDay(x);if(!rec.devDay){const dd=await devDay(x);if(dd){rec.devDay=dd;await putDay(rec);}}if(rec.cloud&&rec.cloud.length&&DAILY[x]&&DAILY[x].src==='tsun')continue;say(`Loading day curves… ${k}/7`);try{const s=await cloudCurve(x);if(s){rec.cloud=s.pts;sum.days++;if(rec.kwh==null)rec.kwh=dayKwh(x);await putDay(rec);}else log('No curve for '+x);}catch(e){if(e instanceof AuthErr)throw e;log('Curve '+x+': '+e.message);}}}
     try{const r=await apiRaw('GET',`/station-s/station/statistic/energy-saved/${S.stationId}`);if(r.j&&r.j.emissionReductionCO2!=null){ST.saved=r.j;localStorage.setItem('ts_saved',JSON.stringify(r.j));}}catch(e){if(e instanceof AuthErr)throw e;}
     S.autoAt=Date.now();saveS();
-    const msg=`From TSUN: ${sum.curve?'today\'s curve ('+sum.curve+' points)':'no day curve'}, ${sum.days} past day curves, ${sum.totals} daily totals, ${sum.alarms} alarms.`;log(msg);toast(msg,6000);ST.fetchSum=msg;
+    const msg=`From TSUN: ${sum.curve?'today\'s curve ('+sum.curve+' points)':'no day curve'}, ${sum.totals} daily totals, ${sum.alarms} alarms. Past days load when you open them.`;log(msg);toast(msg,6000);ST.fetchSum=msg;
   }catch(e){toast(e.message);log('auto fetch: '+e.message);}
   finally{fetching=false;bar.hidden=true;renderAll();}
 }
 
 /* ---------- power flow from each panel ---------- */
 function renderFlow(r,rec){
-  const pvs=r.pv&&r.pv.length?r.pv:[{p:null},{p:null}];const n=pvs.length;const W=360,rowH=78,H=Math.max(200,n*rowH+30);
-  const pac=r.pac;const invX=196,invY=H/2;const outX=300;
-  const maxP=Math.max(250,...pvs.map(p=>p.p||0));
+  let pvs=r.pv&&r.pv.length?r.pv:[];
+  if(!pvs.length&&rec.devDay)pvs=devDayPanels(rec.devDay).map(x=>({p:null,v:null,day:x.day,inv:x.inv,j:x.j}));
+  if(!pvs.length)pvs=[...Array(S.pvInputs||2)].map(()=>({p:null}));
+  const dayMode=pvs.every(p=>p.p==null)&&pvs.some(p=>p.day!=null); /* past day without readings: show kWh */
+  const n=pvs.length;const W=360,H=Math.max(200,n*82+30);
+  const totDay=pvs.reduce((a,p)=>a+(p.day||0),0);
+  const pac=dayMode?null:r.pac;const invX=196,invY=H/2;const outX=300;
+  const maxDay=Math.max(0.01,...pvs.map(p=>p.day||0));
+  if(dayMode)pvs=pvs.map(p=>Object.assign({},p,{w:(p.day||0)/maxDay*400}));
+  const maxP=Math.max(250,...pvs.map(p=>p.w??p.p??0));
+  const lbl=(p,i)=>p.inv!=null&&S.devIds.length>1?`INV ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`;
   const dots=(path,w,col,id)=>{if(!(w>3))return'';const k=Math.max(1,Math.min(4,Math.round(1+3*w/maxP)));const dur=Math.max(0.9,3.2-2.3*Math.min(1,w/maxP));let o='';
     for(let i=0;i<k;i++)o+=`<circle r="${3.4+Math.min(2,w/300)}" fill="${col}" filter="url(#fg)"><animateMotion dur="${dur.toFixed(2)}s" repeatCount="indefinite" begin="-${(i*dur/k).toFixed(2)}s" path="${path}"/></circle>`;return o;};
   let g=`<defs><filter id="fg" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -1181,21 +1197,21 @@ function renderFlow(r,rec){
     <linearGradient id="og" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22d3a6"/><stop offset="1" stop-color="#11a0c8"/></linearGradient>
     ${pvs.map((_,i)=>`<linearGradient id="pg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${PVG[i%4][0]}"/><stop offset="1" stop-color="${PVG[i%4][1]}"/></linearGradient>`).join('')}</defs>`;
   pvs.forEach((p,i)=>{const y=n===1?invY:20+i*((H-40-44)/(n-1))+22;const path=`M78,${y} C140,${y} 140,${invY} ${invX-30},${invY}`;
-    g+=`<path d="${path}" stroke="rgba(255,255,255,.1)" stroke-width="4" fill="none" stroke-linecap="round"/>`+dots(path,p.p,PVG[i%4][0]);
+    g+=`<path d="${path}" stroke="rgba(255,255,255,.1)" stroke-width="4" fill="none" stroke-linecap="round"/>`+dots(path,p.w??p.p,PVG[(p.inv??i)%4][0]);
     g+=`<g transform="translate(6,${y-24})"><path d="M8 0h52l8 40H0z" fill="url(#pg${i})"/><path d="M25 0l-3 40M43 0l3 40M3 13h62M1 27h66" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>
-      ${(p.p||0)>3?`<rect x="0" y="0" width="16" height="40" fill="rgba(255,255,255,.35)" transform="skewX(-15)"><animate attributeName="x" values="-20;80" dur="3s" repeatCount="indefinite"/></rect>`:''}</g>`;
-    g+=`<text x="40" y="${y+31}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="600">${fW(p.p)}</text><text x="40" y="${y-29}" text-anchor="middle" font-size="9.5" fill="var(--ink-3)">PANEL ${i+1}${p.v!=null?' · '+fmt(p.v,0)+'V':''}</text>`;});
+      ${(p.w??p.p??0)>3?`<rect x="0" y="0" width="16" height="40" fill="rgba(255,255,255,.35)" transform="skewX(-15)"><animate attributeName="x" values="-20;80" dur="3s" repeatCount="indefinite"/></rect>`:''}</g>`;
+    g+=`<text x="40" y="${y+31}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="600">${dayMode?fmt(p.day,2)+' kWh':fW(p.p)}</text><text x="40" y="${y-29}" text-anchor="middle" font-size="9.5" fill="var(--ink-3)">${lbl(p,i)}${p.v!=null?' · '+fmt(p.v,0)+'V':''}</text>`;});
   const outPath=`M${invX+30},${invY} L${outX-26},${invY}`;
-  g+=`<path d="${outPath}" stroke="rgba(255,255,255,.1)" stroke-width="5" fill="none" stroke-linecap="round"/>`+dots(outPath,pac,'#22d3a6');
+  g+=`<path d="${outPath}" stroke="rgba(255,255,255,.1)" stroke-width="5" fill="none" stroke-linecap="round"/>`+dots(outPath,dayMode?(totDay>0?400:0):pac,'#22d3a6');
   g+=`<rect x="${invX-30}" y="${invY-34}" width="60" height="68" rx="12" fill="url(#ig)" stroke="rgba(255,255,255,.18)"/>
-     <text x="${invX}" y="${invY-14}" text-anchor="middle" font-size="9.5" fill="#8b90b8">TSUN</text><text x="${invX}" y="${invY+3}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">${pac!=null?(pac>=1000?fmt(pac/1000,2)+'k':fmt(pac,0)):'--'}</text><text x="${invX}" y="${invY+18}" text-anchor="middle" font-size="9.5" fill="#8b90b8">W AC</text>
-     <circle cx="${invX+21}" cy="${invY-24}" r="4" fill="${(pac||0)>3?'#2ee59d':'#6b6f99'}">${(pac||0)>3?'<animate attributeName="opacity" values="1;.3;1" dur="1.6s" repeatCount="indefinite"/>':''}</circle>`;
+     <text x="${invX}" y="${invY-14}" text-anchor="middle" font-size="9.5" fill="#8b90b8">TSUN</text><text x="${invX}" y="${invY+3}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">${dayMode?fmt(totDay,2):pac!=null?(pac>=1000?fmt(pac/1000,2)+'k':fmt(pac,0)):'--'}</text><text x="${invX}" y="${invY+18}" text-anchor="middle" font-size="9.5" fill="#8b90b8">${dayMode?'kWh day':'W AC'}</text>
+     <circle cx="${invX+21}" cy="${invY-24}" r="4" fill="${(pac||0)>3||dayMode?'#2ee59d':'#6b6f99'}">${(pac||0)>3?'<animate attributeName="opacity" values="1;.3;1" dur="1.6s" repeatCount="indefinite"/>':''}</circle>`;
   // home and grid
   g+=`<g transform="translate(${outX-40},${invY-30})"><path d="M20 2 L40 19 H35 V40 H5 V19 H0 Z" fill="url(#og)"/><rect x="15" y="27" width="10" height="13" fill="#0d1020" opacity=".55"/></g>
       <g transform="translate(${outX+8},${invY-34}) scale(.75)" stroke="#9aa0c8" stroke-width="3" fill="none" stroke-linecap="round"><path d="M20 0 L6 60 M20 0 L34 60 M8 18 H32 M4 34 H36 M12 8 H28 M9 47 L31 47"/></g>
      <text x="${outX}" y="${invY+30}" text-anchor="middle" font-size="10" fill="var(--ink-3)">Home + KSEB</text><text x="${outX}" y="${invY+45}" text-anchor="middle" font-size="11" fill="var(--ink)">${r.v!=null?fmt(r.v,1)+' V':''}</text>`;
   $('flow').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
-  $('flowStamp').textContent=r.t?'data '+stampOf(r.t):'';
+  $('flowStamp').textContent=dayMode?'day totals from TSUN':r.t?'data '+stampOf(r.t):'';
 }
 /* ---------- yield ---------- */
 function sumDaily(prefix){let s=0,n=0;Object.entries(DAILY).forEach(([d,v])=>{if(d.startsWith(prefix)&&v.kwh!=null){s+=v.kwh;n++;}});return n?s:null;}
@@ -1229,10 +1245,10 @@ function renderDevice(){
 
 /* ================= wiring ================= */
 function setDate(d){if(d>todayStr())d=todayStr();if(PLAY!=null||playT)stopPlay();ST.selDate=d;renderAll();
-  if(d!==todayStr()&&S.stationId)getDay(d).then(async rec=>{let ch=false;
+  if(d!==todayStr()&&S.stationId)getDay(d).then(async rec=>{let ch=false;const need=!rec.cloud||!rec.cloud.length||!rec.devDay;if(need&&ST.selDate===d)$('curveNote').textContent='loading from TSUN…';
     if(!rec.cloud||!rec.cloud.length||!DAILY[d]||DAILY[d].src!=='tsun'){try{const s=await cloudCurve(d);if(s){rec=await getDay(d);rec.cloud=s.pts;ch=true;}}catch(e){}}
     if(!rec.devDay){const dd=await devDay(d).catch(()=>null);if(dd){rec.devDay=dd;ch=true;}}
-    if(ch){await putDay(rec);if(ST.selDate===d)renderAll();}});}
+    if(ch){await putDay(rec);}if(ST.selDate===d)renderAll();});}
 $('dPrev').onclick=()=>setDate(addDays(ST.selDate,-1));$('dNext').onclick=()=>setDate(addDays(ST.selDate,1));$('dToday').onclick=()=>setDate(todayStr());
 $('dSel').onchange=e=>{if(e.target.value)setDate(e.target.value);};
 $('btnRefresh').onclick=()=>poll(true);
