@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TSUN Solar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#efeee9; --surface:#fcfcfb; --surface-2:#f4f3ee; --ink:#0f0f0e; --ink-2:#52514e; --ink-3:#77766f;
+  --line:#dfddd5; --grid:#ebe9e2; --focus:#2a78d6;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#d55181; --s6:#7a54c9;
+  --good:#0d7a4d; --warn:#a85f00; --bad:#bf3534; --info:#2a64b0;
+  --f-body:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-disp:'Barlow Condensed','Barlow',system-ui,sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121211; --surface:#1a1a19; --surface-2:#222220; --ink:#f4f3ec; --ink-2:#c3c2b7; --ink-3:#8f8e84;
+  --line:#34332f; --grid:#2a2926; --focus:#6aa7f2;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#e87ba4; --s6:#9b7be0;
+  --good:#3cc58a; --warn:#e0a030; --bad:#ef6b6a; --info:#79aaf0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121211; --surface:#1a1a19; --surface-2:#222220; --ink:#f4f3ec; --ink-2:#c3c2b7; --ink-3:#8f8e84;
+  --line:#34332f; --grid:#2a2926; --focus:#6aa7f2;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#e87ba4; --s6:#9b7be0;
+  --good:#3cc58a; --warn:#e0a030; --bad:#ef6b6a; --info:#79aaf0; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.4;padding:0 12px 48px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h1{font-family:var(--f-disp);font-weight:600;font-size:26px;letter-spacing:.01em;margin:0;line-height:1.05}
+.sub{color:var(--ink-3);font-size:12.5px;margin-top:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer;min-height:34px}
+.btn:hover{border-color:var(--ink-3)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.sm{min-height:28px;padding:3px 9px;font-size:12.5px}
+.btn[disabled]{opacity:.4;cursor:default}
+.fld{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:34px;min-width:0;font-family:var(--f-mono);font-size:12.5px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;background:var(--surface);overflow:hidden;flex-wrap:wrap}
+.seg button{background:none;border:0;padding:5px 10px;cursor:pointer;min-height:30px;color:var(--ink-2);border-right:1px solid var(--line);font-size:13px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.lab{font-family:var(--f-disp);text-transform:uppercase;letter-spacing:.09em;font-size:12px;color:var(--ink-3);font-weight:500}
+.kwp{display:flex;flex-direction:column;gap:3px}
+.kwp input,.kwp select{width:118px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:34px;font-family:var(--f-mono);font-size:13px}
+.ck{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--ink-2)}
+.hint,.note{color:var(--ink-3);font-size:12px}
+.note{margin:0 0 6px}
+.mono{font-family:var(--f-mono)}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0 8px;margin:0 -12px;padding-inline:12px;border-bottom:1px solid var(--line)}
+.toprow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--ink-3);vertical-align:middle}
+.dot.on{background:var(--good)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)} .dot.sleep{background:var(--s6)}
+.datebar{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:nowrap}
+.datebar input{flex:1 1 auto;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 11px 8px;min-width:0}
+.kpi .v{font-family:var(--f-mono);font-size:23px;font-weight:500;letter-spacing:-.02em;margin-top:1px;line-height:1.15;white-space:nowrap}
+.kpi .v small{font-size:12px;color:var(--ink-3);font-weight:400;letter-spacing:0;margin-left:3px}
+.kpi .n{font-size:11.5px;color:var(--ink-3);margin-top:1px;overflow-wrap:anywhere}
+.kpi.hero{border-color:var(--ink-3)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:0;min-width:0}
+.card>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 13px}
+.card>summary::-webkit-details-marker{display:none}
+.card>summary h2{margin:0;font-family:var(--f-disp);font-weight:600;font-size:19px;letter-spacing:.01em}
+.card>summary::after{content:'\25BE';color:var(--ink-3);font-size:13px;transition:transform .15s}
+.card:not([open])>summary::after{transform:rotate(-90deg)}
+.card .bd{padding:0 13px 12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:12px}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 10px 3px 8px;cursor:pointer;font-size:12.5px;color:var(--ink)}
+.chip[aria-pressed="false"]{color:var(--ink-3);text-decoration:line-through}
+.chip[aria-pressed="false"] .sw{opacity:.35}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px}
+.chart{position:relative;width:100%;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{font-family:var(--f-mono);font-size:10px;fill:var(--ink-3)}
+.chart .gl{stroke:var(--grid);stroke-width:1}
+.chart .zl{stroke:var(--line);stroke-width:1}
+.chart .xh{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:3 3}
+.chart .ref{stroke-width:1;stroke-dasharray:5 4}
+.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.14);border-radius:6px;padding:6px 8px;font-size:11.5px;line-height:1.5;white-space:nowrap;z-index:5;display:none;font-family:var(--f-mono)}
+.tip b{font-family:var(--f-body);font-weight:600;display:block}
+.empty{color:var(--ink-3);font-size:13px;padding:16px 4px;text-align:center}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl td,.tbl th{padding:5px 6px;border-bottom:1px solid var(--grid);text-align:left;vertical-align:top}
+.tbl th{font-family:var(--f-disp);text-transform:uppercase;letter-spacing:.06em;font-size:11.5px;color:var(--ink-3);font-weight:500}
+.tbl td.r,.tbl th.r{text-align:right;font-family:var(--f-mono)}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;border:1px solid var(--line);white-space:nowrap}
+.pill.good{color:var(--good);border-color:currentColor} .pill.warn{color:var(--warn);border-color:currentColor} .pill.bad{color:var(--bad);border-color:currentColor} .pill.info{color:var(--info);border-color:currentColor}
+.checks{display:flex;flex-direction:column;gap:6px}
+.chk{display:flex;gap:9px;align-items:flex-start;font-size:13px}
+.chk .ic{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;color:#fff;margin-top:1px}
+.chk .ic.good{background:var(--good)} .chk .ic.warn{background:var(--warn)} .chk .ic.bad{background:var(--bad)} .chk .ic.info{background:var(--info)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.tile{border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:var(--surface-2);min-width:0}
+.tile .v{font-family:var(--f-mono);font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .k{font-size:11.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.pv{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--surface-2)}
+.pv .h{display:flex;justify-content:space-between;align-items:baseline}
+.pv .big{font-family:var(--f-mono);font-size:22px}
+.meter{height:7px;background:var(--grid);border-radius:4px;overflow:hidden;margin:6px 0 4px}
+.meter i{display:block;height:100%;background:var(--s4);border-radius:4px}
+.flow svg{display:block;width:100%;max-width:560px;margin:0 auto}
+.flow .wire{fill:none;stroke:var(--line);stroke-width:3;stroke-linecap:round}
+.flow .run{fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:2 12;animation:run linear infinite}
+@keyframes run{to{stroke-dashoffset:-56}}
+.flow .node{fill:var(--surface-2);stroke:var(--line);stroke-width:1.2}
+.flow text{font-family:var(--f-mono);font-size:12px;fill:var(--ink)}
+.flow text.l{font-family:var(--f-body);font-size:11px;fill:var(--ink-3)}
+.log{margin:0;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:8px;font-family:var(--f-mono)}
+.signin{display:flex;flex-direction:column;gap:8px;max-width:420px}
+.signin input{width:100%}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;z-index:50;max-width:90vw;display:none}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:none;align-items:flex-end;justify-content:center}
+.sheet .box{background:var(--surface);border-radius:12px 12px 0 0;padding:14px;width:100%;max-width:560px;max-height:85vh;overflow:auto}
+.sheet.open{display:flex}
+.row2{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}
+.split{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--grid)}
+.split b{font-family:var(--f-mono);font-weight:500}
+input[type=range]{width:100%}
+.warnbox{border:1px solid var(--warn);color:var(--warn);border-radius:7px;padding:7px 10px;font-size:12.5px;margin:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+
+<div class="top">
+  <div class="toprow">
+    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+      <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true" style="flex:0 0 auto"><rect width="48" height="48" rx="11" fill="#0f0f0e"/><circle cx="24" cy="17" r="6" fill="#eda100"/><path d="M10 38l5-12h18l5 12z" fill="#2a78d6"/><path d="M16 32h16M14 35h20" stroke="#0f0f0e" stroke-width="1.4"/></svg>
+      <div style="min-width:0"><h1 id="plantName">TSUN Solar</h1><div class="sub" id="topStat"><span class="dot" id="statDot"></span><span id="statTxt">Not signed in</span></div></div>
+    </div>
+    <div class="bar" style="flex-wrap:nowrap">
+      <button class="btn" id="btnRefresh" aria-label="Refresh">&#8635;</button>
+      <button class="btn primary" id="btnShare">Share</button>
+    </div>
+  </div>
+  <div class="datebar">
+    <button class="btn" id="dPrev" aria-label="Previous day">&larr;</button>
+    <input type="date" class="fld" id="dSel" aria-label="Day">
+    <button class="btn" id="dNext" aria-label="Next day">&rarr;</button>
+    <button class="btn" id="dToday">Today</button>
+  </div>
+</div>
+
+<div id="signCard" class="card" style="padding:14px" hidden>
+  <h2 style="font-family:var(--f-disp);margin:0 0 4px;font-size:20px">Sign in to TSUN Smart</h2>
+  <p class="note">Use the same e-mail and password as the TSUN Smart app. The app talks to the same TSUN cloud; data there updates about every 5 minutes.</p>
+  <div class="signin">
+    <input class="fld" id="inUser" type="email" placeholder="E-mail" autocomplete="username">
+    <input class="fld" id="inPass" type="password" placeholder="Password" autocomplete="current-password">
+    <label class="ck"><input type="checkbox" id="inKeep"> Keep me signed in (stores a hash of the password on this phone so the app can sign in again by itself)</label>
+    <div class="bar"><button class="btn primary" id="inGo">Sign in</button><span class="hint" id="inMsg"></span></div>
+  </div>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<details class="card" id="cFlow" open><summary><h2>Energy flow</h2><span class="hint mono" id="flowTime"></span></summary><div class="bd">
+  <div class="flow" id="flow"></div>
+  <div class="bar" style="margin-top:6px">
+    <button class="btn sm" id="flowPlay">Play the day</button>
+    <button class="btn sm" id="turboBtn" title="Asks the TSUN cloud for a short burst of readings every few seconds">Turbo live (2 min)</button>
+    <span class="hint" id="turboMsg"></span>
+  </div>
+  <input type="range" id="flowScrub" min="0" max="0" value="0" aria-label="Time of day" hidden>
+</div></details>
+
+<details class="card" id="cLive" open><summary><h2>Live status</h2><span class="hint" id="liveAge"></span></summary><div class="bd">
+  <div class="tiles" id="liveTiles"></div>
+  <div class="bar" style="margin-top:8px"><button class="btn sm" id="pickTiles">Choose tiles</button><span class="hint" id="liveNote"></span></div>
+</div></details>
+
+<details class="card" id="cPower" open><summary><h2>Power through the day</h2><span class="hint" id="powNote"></span></summary><div class="bd">
+  <div class="legend" id="powLegend"></div>
+  <div class="chart" id="powChart"></div>
+  <p class="note" id="powFoot"></p>
+</div></details>
+
+<details class="card" id="cPanels" open><summary><h2>Panels (MPPT inputs)</h2><span class="hint" id="pvNote"></span></summary><div class="bd">
+  <div class="pvgrid" id="pvCards"></div>
+  <div class="chart" id="pvChart" style="margin-top:8px"></div>
+  <div class="checks" id="pvChecks" style="margin-top:8px"></div>
+</div></details>
+
+<details class="card" id="cGrid" open><summary><h2>Grid voltage and trips</h2><span class="hint" id="gridNote"></span></summary><div class="bd">
+  <div class="seg" id="gridSeg"><button aria-pressed="true" data-k="v">Voltage</button><button aria-pressed="false" data-k="f">Frequency</button></div>
+  <div class="chart" id="gridChart" style="margin-top:6px"></div>
+  <div id="gridStats" style="margin-top:6px"></div>
+</div></details>
+
+<details class="card" id="cHist" open><summary><h2>Generation history</h2><span class="hint" id="histNote"></span></summary><div class="bd">
+  <div class="bar"><div class="seg" id="histSeg"><button aria-pressed="true" data-k="7">7 days</button><button aria-pressed="false" data-k="30">30 days</button><button aria-pressed="false" data-k="m">This month</button><button aria-pressed="false" data-k="lm">Last month</button><button aria-pressed="false" data-k="y">12 months</button></div>
+  <button class="btn sm" id="histFetch">Fetch missing days</button></div>
+  <div class="chart" id="histChart" style="margin-top:6px"></div>
+  <div id="histStats"></div>
+</div></details>
+
+<details class="card" id="cPerf"><summary><h2>Performance and forecast</h2><span class="hint" id="perfNote"></span></summary><div class="bd">
+  <div id="perfBody"></div>
+  <div class="chart" id="perfChart" style="margin-top:6px"></div>
+</div></details>
+
+<details class="card" id="cMoney"><summary><h2>Savings, KSEB and payback</h2><span class="hint" id="moneyNote"></span></summary><div class="bd">
+  <div id="moneyBody"></div>
+  <div class="lab" style="margin:12px 0 4px">KSEB meter readings (optional)</div>
+  <p class="note">Type the import and export readings from your KSEB bidirectional meter (on the bill). Between two readings the app works out what the home used and how much solar was used at home.</p>
+  <div class="bar" style="align-items:flex-end">
+    <label class="kwp"><span class="lab">Date</span><input type="date" id="mrDate"></label>
+    <label class="kwp"><span class="lab">Import kWh</span><input type="number" id="mrImp" inputmode="decimal" step="0.1"></label>
+    <label class="kwp"><span class="lab">Export kWh</span><input type="number" id="mrExp" inputmode="decimal" step="0.1"></label>
+    <button class="btn" id="mrAdd">Add</button>
+  </div>
+  <div id="mrTable" style="margin-top:6px"></div>
+</div></details>
+
+<details class="card" id="cHealth"><summary><h2>Health checks and alerts</h2><span class="hint" id="healthNote"></span></summary><div class="bd">
+  <div class="checks" id="healthChecks"></div>
+  <div class="lab" style="margin:12px 0 4px">Event log</div>
+  <div id="eventLog"></div>
+</div></details>
+
+<details class="card" id="cCompare"><summary><h2>Compare parameters</h2><span class="hint">Selected day</span></summary><div class="bd">
+  <div class="legend" id="cmpLegend"></div>
+  <label class="ck"><input type="checkbox" id="cmpNorm" checked> Scale each line to its own range</label>
+  <div class="chart" id="cmpChart" style="margin-top:6px"></div>
+</div></details>
+
+<details class="card" id="cDevice"><summary><h2>Inverter details</h2><span class="hint" id="devNote"></span></summary><div class="bd">
+  <div class="bar" style="margin-bottom:6px"><select class="btn" id="devSel" aria-label="Microinverter"></select></div>
+  <div id="devBody"></div>
+</div></details>
+
+<details class="card" id="cSettings"><summary><h2>Settings and sign-in</h2><span class="hint" id="verNote">Version 1.0</span></summary><div class="bd" id="setBody">
+  <div class="lab" style="margin:4px 0">Account</div>
+  <div class="bar" style="margin-bottom:6px"><span class="hint" id="acctTxt"></span><button class="btn sm" id="btnOut">Sign out</button></div>
+  <div class="bar" style="margin-bottom:6px"><select class="btn" id="stationSel" aria-label="Plant"></select></div>
+
+  <div class="lab" style="margin:12px 0 4px">System</div>
+  <div class="row2">
+    <label class="kwp"><span class="lab">Panel watts</span><input type="number" id="sPanelW" inputmode="decimal"></label>
+    <label class="kwp"><span class="lab">Panels</span><input type="number" id="sPanels" inputmode="numeric"></label>
+    <label class="kwp"><span class="lab">Tilt °</span><input type="number" id="sTilt" inputmode="decimal"></label>
+    <label class="kwp"><span class="lab">Facing</span><select id="sAz"><option value="0">South</option><option value="-45">South-east</option><option value="45">South-west</option><option value="-90">East</option><option value="90">West</option><option value="180">North</option></select></label>
+  </div>
+  <div class="row2">
+    <label class="kwp"><span class="lab">Latitude</span><input type="number" id="sLat" inputmode="decimal" step="0.0001"></label>
+    <label class="kwp"><span class="lab">Longitude</span><input type="number" id="sLon" inputmode="decimal" step="0.0001"></label>
+    <button class="btn sm" id="sGeo" style="align-self:flex-end">Use my location</button>
+  </div>
+  <div class="row2">
+    <label class="kwp"><span class="lab">Install date</span><input type="date" id="sInstall"></label>
+    <label class="kwp"><span class="lab">Home load W (day)</span><input type="number" id="sLoad" inputmode="decimal" placeholder="optional"></label>
+  </div>
+
+  <div class="lab" style="margin:12px 0 4px">Money</div>
+  <div class="row2">
+    <label class="kwp"><span class="lab">Unit price ₹</span><input type="number" id="sTariff" inputmode="decimal" step="0.01"></label>
+    <label class="kwp"><span class="lab">Export price ₹</span><input type="number" id="sExpRate" inputmode="decimal" step="0.01"></label>
+    <label class="kwp"><span class="lab">Used at home %</span><input type="number" id="sSelf" inputmode="decimal"></label>
+  </div>
+  <div class="row2">
+    <label class="kwp"><span class="lab">System cost ₹</span><input type="number" id="sCost" inputmode="decimal"></label>
+    <label class="kwp"><span class="lab">Subsidy ₹</span><input type="number" id="sSubsidy" inputmode="decimal"></label>
+    <label class="kwp"><span class="lab">Bill day</span><input type="number" id="sBillDay" inputmode="numeric" min="1" max="28"></label>
+  </div>
+
+  <div class="lab" style="margin:12px 0 4px">Refresh and alerts</div>
+  <div class="row2">
+    <label class="kwp"><span class="lab">Refresh every</span><select id="sEvery"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select></label>
+    <label class="kwp"><span class="lab">Grid V warn above</span><input type="number" id="sVwarn" inputmode="decimal"></label>
+    <label class="kwp"><span class="lab">Panel gap %</span><input type="number" id="sGap" inputmode="decimal"></label>
+    <label class="kwp"><span class="lab">Offline after min</span><input type="number" id="sOff" inputmode="decimal"></label>
+  </div>
+  <div class="checks" style="margin:6px 0">
+    <label class="ck"><input type="checkbox" id="sBg"> Keep running in the background (shows a small notification)</label>
+    <label class="ck"><input type="checkbox" id="sNotify"> Phone notifications for alerts</label>
+    <label class="ck"><input type="checkbox" id="sEvening"> Evening report notification at sunset</label>
+  </div>
+
+  <div class="lab" style="margin:12px 0 4px">Appearance</div>
+  <div class="seg" id="themeSeg"><button data-k="auto" aria-pressed="true">Auto</button><button data-k="light" aria-pressed="false">Light</button><button data-k="dark" aria-pressed="false">Dark</button></div>
+
+  <div class="lab" style="margin:12px 0 4px">Backup</div>
+  <div class="bar"><button class="btn sm" id="bkOut">Back up to file</button><button class="btn sm" id="bkIn">Restore from file</button><button class="btn sm" id="csvOut">Export CSV</button><input type="file" id="bkPick" accept=".json,application/json" hidden></div>
+
+  <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Connection log (send this if something does not load)</summary>
+    <div class="bar" style="margin:6px 0"><button class="btn sm" id="logCopy">Copy log</button><button class="btn sm" id="logShare">Share log</button><button class="btn sm" id="logClear">Clear</button><button class="btn sm" id="probeBtn">Test history endpoints</button></div>
+    <pre class="log" id="log"></pre>
+  </details>
+</div></details>
+
+</div>
+
+<div class="sheet" id="sheet"><div class="box" id="sheetBox"></div></div>
+<div class="toast" id="toast"></div>
+<canvas id="cv" hidden></canvas>
+
+<script>
+'use strict';
+/* ================= basics ================= */
+const APP_VER='1.0';
+const $=id=>document.getElementById(id);
+const NB=window.AndroidBridge||null;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseYmd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c);};
+const addDays=(s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d);};
+const todayStr=()=>ymd(new Date());
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes());};
+const num=v=>{if(v==null||v==='')return null;if(typeof v==='number')return isFinite(v)?v:null;const m=String(v).replace(/,/g,'').match(/-?\d+(\.\d+)?/);return m?parseFloat(m[0]):null;};
+const fmt=(v,d=1)=>v==null||!isFinite(v)?'--':Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fW=w=>w==null?'--':(Math.abs(w)>=1000?fmt(w/1000,2)+' kW':fmt(w,0)+' W');
+const rupee=v=>v==null||!isFinite(v)?'--':'₹'+Math.round(v).toLocaleString('en-IN');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function toast(t,ms=2600){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>e.style.display='none',ms);}
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ================= settings and storage ================= */
+const DEF={user:'',pwHash:'',keep:false,stationId:null,stationName:'',devIds:[],devSel:0,
+  panelW:550,panels:2,tilt:10,az:0,lat:10.85,lon:76.27,latSet:false,install:'',load:'',
+  tariff:6.5,expRate:3.15,self:50,cost:60000,subsidy:30000,billDay:1,
+  every:5,vWarn:255,gap:20,off:45,bg:false,notify:true,evening:true,theme:'auto',
+  tiles:['pac','eday','vac','freq','temp','pv1p','pv2p','signal'],cmp:['pac','vac'],pow:['pac','exp','pv1p','pv2p'],
+  hist:'7',gridK:'v',histCand:null,readings:[],pr:0.8};
+let S=Object.assign({},DEF,JSON.parse(localStorage.getItem('ts_set')||'{}'));
+const saveS=()=>localStorage.setItem('ts_set',JSON.stringify(S));
+let TOK=JSON.parse(localStorage.getItem('ts_tok')||'null');
+const saveTok=()=>localStorage.setItem('ts_tok',JSON.stringify(TOK));
+let DAILY=JSON.parse(localStorage.getItem('ts_daily')||'{}'); // date -> {kwh, src, pv:[..]}
+const saveDaily=()=>localStorage.setItem('ts_daily',JSON.stringify(DAILY));
+let EVENTS=JSON.parse(localStorage.getItem('ts_events')||'[]');
+const saveEvents=()=>localStorage.setItem('ts_events',JSON.stringify(EVENTS.slice(-300)));
+let DEVINFO=JSON.parse(localStorage.getItem('ts_dev')||'{}'); // deviceId -> {fields:[...], t}
+const saveDev=()=>{try{localStorage.setItem('ts_dev',JSON.stringify(DEVINFO));}catch(e){}};
+
+/* IndexedDB: one record per day with its samples */
+const IDB={db:null,
+  open(){return new Promise(res=>{try{const r=indexedDB.open('tsun',1);r.onupgradeneeded=()=>r.result.createObjectStore('days',{keyPath:'date'});r.onsuccess=()=>{this.db=r.result;res();};r.onerror=()=>res();}catch(e){res();}});},
+  get(date){return new Promise(res=>{if(!this.db)return res(null);const q=this.db.transaction('days').objectStore('days').get(date);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);});},
+  put(rec){return new Promise(res=>{if(!this.db)return res();const tx=this.db.transaction('days','readwrite');tx.objectStore('days').put(rec);tx.oncomplete=()=>res();tx.onerror=()=>res();});},
+  all(){return new Promise(res=>{if(!this.db)return res([]);const q=this.db.transaction('days').objectStore('days').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([]);});}
+};
+const DAYS={}; // in-memory cache
+async function getDay(date){if(DAYS[date])return DAYS[date];const r=await IDB.get(date);DAYS[date]=r||{date,samples:[],cloud:[]};return DAYS[date];}
+async function putDay(rec){DAYS[rec.date]=rec;await IDB.put(rec);}
+
+/* ================= connection log ================= */
+const LOG=[];
+function log(msg){const line=hm(Date.now())+':'+pad(new Date().getSeconds())+' '+msg;LOG.push(line);if(LOG.length>400)LOG.shift();const el=$('log');if(el&&$('cSettings').open)el.textContent=LOG.join('\n');}
+const mask=s=>String(s).replace(/("?(access_token|refresh_token|token|password|sessionId)"?\s*[:=]\s*"?)[^"&,}\s]+/gi,'$1***').slice(0,700);
+
+/* ================= native / web HTTP ================= */
+let _seq=0;const _pend={};
+window.__nativeDone=(id,code,b64,err)=>{const p=_pend[id];delete _pend[id];if(!p)return;let txt='';if(b64){try{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);txt=new TextDecoder().decode(u);}catch(e){}}p({status:code,text:txt,error:err});};
+function http(method,url,headers,body){
+  if(NB&&NB.http){return new Promise(r=>{const id='q'+(++_seq);_pend[id]=r;NB.http(id,url,method,JSON.stringify(headers||{}),body||'');setTimeout(()=>{if(_pend[id]){delete _pend[id];r({status:0,text:'',error:'timeout'});}},70000);});}
+  return fetch(url,{method,headers,body:body||undefined}).then(async r=>({status:r.status,text:await r.text()})).catch(e=>({status:0,text:'',error:String(e.message||e)+' (open this page inside the app: the browser blocks the TSUN cloud)'}));
+}
+
+/* SHA-256 hex, with a pure JS fallback */
+async function sha256hex(str){
+  try{if(crypto&&crypto.subtle){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}}catch(e){}
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const m=new TextEncoder().encode(str),l=m.length,nb=((l+9+63)>>6)<<6,b=new Uint8Array(nb);b.set(m);b[l]=0x80;const bits=l*8;for(let i=0;i<4;i++)b[nb-1-i]=(bits>>>(i*8))&255;
+  let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];const w=new Array(64);const r=(x,n)=>(x>>>n)|(x<<(32-n));
+  for(let o=0;o<nb;o+=64){for(let i=0;i<16;i++)w[i]=(b[o+i*4]<<24)|(b[o+i*4+1]<<16)|(b[o+i*4+2]<<8)|b[o+i*4+3];for(let i=16;i<64;i++){const s0=r(w[i-15],7)^r(w[i-15],18)^(w[i-15]>>>3),s1=r(w[i-2],17)^r(w[i-2],19)^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)|0;}
+    let[a,bb,c,d,e,f,g,h]=H;for(let i=0;i<64;i++){const S1=r(e,6)^r(e,11)^r(e,25),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[i]+w[i])|0,S0=r(a,2)^r(a,13)^r(a,22),mj=(a&bb)^(a&c)^(bb&c),t2=(S0+mj)|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=bb;bb=a;a=(t1+t2)|0;}
+    H=[H[0]+a,H[1]+bb,H[2]+c,H[3]+d,H[4]+e,H[5]+f,H[6]+g,H[7]+h].map(x=>x|0);}
+  return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
+}
+
+/* ================= TSUN Smart cloud API ================= */
+const API_BASE='https://pro.talent-monitoring.com';
+const UA='ja-solar/20 CFNetwork/3860.700.2 Darwin/25.6.0';
+class AuthErr extends Error{}
+async function tokenReq(form){
+  const body=Object.entries(form).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
+  const t0=Date.now();
+  const r=await http('POST',API_BASE+'/oauth2-s/oauth/token',{'Content-Type':'application/x-www-form-urlencoded','User-Agent':UA},body);
+  log(`POST /oauth2-s/oauth/token (${form.grant_type}) → ${r.status||r.error} ${Date.now()-t0}ms ${mask(r.text)}`);
+  let j=null;try{j=JSON.parse(r.text);}catch(e){}
+  if(!j||!j.access_token){
+    if(r.status===400||r.status===401||(j&&/invalid|bad cred|password|user/i.test(JSON.stringify(j))))throw new AuthErr((j&&(j.error_description||j.msg||j.message))||'Sign-in refused');
+    throw new Error(r.error||('Sign-in failed (HTTP '+r.status+')'));
+  }
+  TOK={a:j.access_token,r:j.refresh_token||null,exp:Date.now()+(Number(j.expires_in)||3600)*1000-300000};saveTok();
+}
+async function login(user,hash){await tokenReq({grant_type:'password',username:user,password:hash,client_id:'sdl_client',identity_type:2,system:'TSUN'});}
+async function ensureToken(){
+  if(TOK&&TOK.a&&Date.now()<TOK.exp)return;
+  if(TOK&&TOK.r){try{await tokenReq({grant_type:'refresh_token',refresh_token:TOK.r,client_id:'sdl_client'});return;}catch(e){log('Refresh failed: '+e.message);}}
+  if(S.keep&&S.user&&S.pwHash){await login(S.user,S.pwHash);return;}
+  TOK=null;saveTok();throw new AuthErr('Signed out: please sign in again');
+}
+async function api(method,path,json){
+  for(let attempt=1;attempt<=2;attempt++){
+    await ensureToken();
+    const h={'Authorization':'bearer '+TOK.a,'User-Agent':UA,'Accept':'application/json'};
+    if(json!==undefined)h['Content-Type']='application/json';
+    const t0=Date.now();
+    const r=await http(method,API_BASE+path,h,json!==undefined?JSON.stringify(json):'');
+    log(`${method} ${path.replace(/\d{6,}/g,m=>m.slice(0,3)+'…')} → ${r.status||r.error} ${Date.now()-t0}ms ${mask(r.text).slice(0,300)}`);
+    if(r.status===401&&attempt===1){TOK.exp=0;continue;}
+    if(r.status===401)throw new AuthErr('Token rejected');
+    if(r.status!==200)throw new Error(path.split('?')[0]+': '+(r.error||'HTTP '+r.status));
+    try{return JSON.parse(r.text);}catch(e){return r.text;}
+  }
+}
+const TS={
+  async stations(){const j=await api('POST','/station-s/station/query/list?order.direction=ASC&order.property=name&page=1&size=9999',{region:{nationId:null,level1:null,level2:null,level3:null,level4:null,level5:null},returnTag:true,powerTypeList:null});return((j&&j.data)||[]).map(x=>x.station||x).filter(Boolean);},
+  async flow(sid,date){const d=parseYmd(date);const j=await api('GET',`/station-s/station/statistic/current/flow/${sid}?year=${d.getFullYear()}&month=${d.getMonth()+1}&day=${d.getDate()}`);return(j&&(j.stationCurrentDto||j.data||j))||{};},
+  async devices(sid){const j=await api('GET',`/station-s/${sid}/device/common?page=1&size=200`);return(j&&(j.data||j.records))||[];},
+  async devData(sid,did){return await api('POST','/device-s/device-monitor/current-data',{language:'en',siteId:String(sid),deviceId:String(did),needRealTimeDataFlag:true,tag:'version'});},
+  async comm(did){const j=await api('GET',`/device-s/device-monitor/get-communication/${did}`);return Array.isArray(j)?j:((j&&j.data)||[]);},
+  async alerts(sid){return await api('GET',`/station-s/station/alert/list?stationId=${sid}&page=1&size=50`);}
+};
+/* History endpoints are not documented. These are tried in turn; the first that returns a time series is remembered. */
+const HIST_CANDS=[
+  ['GET','/station-s/station/statistic/electric/energy/analysis/{sid}/day?year={y}&month={m}&day={d}'],
+  ['GET','/station-s/station/electric/energy/analysis/{sid}/day?year={y}&month={m}&day={d}'],
+  ['GET','/station-s/electric/energy/analysis/{sid}/day?year={y}&month={m}&day={d}'],
+  ['GET','/station-s/station/statistic/electric/energy/analysis/{sid}/day?date={ymd}'],
+  ['GET','/station-s/station/statistic/power/{sid}/day?year={y}&month={m}&day={d}'],
+];
+function fillPath(p,sid,date){const d=parseYmd(date);return p.replace('{sid}',sid).replace('{y}',d.getFullYear()).replace('{m}',d.getMonth()+1).replace('{d}',d.getDate()).replace('{ymd}',date);}
+/* Find a time series anywhere in a JSON answer: arrays of objects with a time and a number, or parallel x/y arrays */
+function findSeries(j,date){
+  const base=parseYmd(date).getTime();const out=[];
+  const tOf=v=>{if(v==null)return null;if(typeof v==='number'){if(v>1e12)return v;if(v>1e9)return v*1000;return null;}const s=String(v);let m=s.match(/^(\d{1,2}):(\d{2})/);if(m)return base+(+m[1]*60+ +m[2])*60000;m=s.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);if(m)return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime();return null;};
+  const walk=(o,depth)=>{if(!o||depth>6)return;if(Array.isArray(o)){if(o.length>=5&&typeof o[0]==='object'&&o[0]){const keys=Object.keys(o[0]);const tk=keys.find(k=>/time|date|^x$|hour|collect/i.test(k));const pk=keys.find(k=>/power|^y$|value|generation/i.test(k)&&typeof num(o[0][k])==='number');if(tk&&pk){const pts=o.map(r=>[tOf(r[tk]),num(r[pk])]).filter(p=>p[0]&&p[1]!=null);if(pts.length>=5)out.push({key:pk,pts});}}o.forEach(x=>walk(x,depth+1));return;}
+    if(typeof o==='object'){const ks=Object.keys(o);const xk=ks.find(k=>/^(x|xAxis|times?|dateList|timeList|xData)$/i.test(k)&&Array.isArray(o[k]));if(xk){ks.forEach(k=>{if(k!==xk&&Array.isArray(o[k])&&o[k].length===o[xk].length&&o[k].length>=5){const pts=o[xk].map((t,i)=>[tOf(t),num(o[k][i])]).filter(p=>p[0]&&p[1]!=null);if(pts.length>=5)out.push({key:k,pts});}});}ks.forEach(k=>walk(o[k],depth+1));}};
+  walk(j,0);
+  out.sort((a,b)=>(/power|generation/i.test(b.key)?1:0)-(/power|generation/i.test(a.key)?1:0)||b.pts.length-a.pts.length);
+  return out[0]||null;
+}
+async function cloudCurve(date,force){
+  if(!S.stationId)return null;
+  const list=S.histCand!=null&&!force?[S.histCand]:HIST_CANDS.map((_,i)=>i);
+  for(const i of list){
+    if(S.histCand===-1&&!force)return null;
+    const[m,p]=HIST_CANDS[i];
+    try{const j=await api(m,fillPath(p,S.stationId,date));const s=findSeries(j,date);if(s){if(S.histCand!==i){S.histCand=i;saveS();log('History endpoint found: #'+i+' field '+s.key);}return s;}}catch(e){if(e instanceof AuthErr)throw e;}
+  }
+  if(force||S.histCand==null){S.histCand=-1;saveS();log('No history endpoint answered with a time series; the app builds the day curve from its own readings.');}
+  return null;
+}
+
+/* ================= device fields ================= */
+function flatten(raw){const out=[];((raw&&(raw.paramCategoryList||(raw.data&&raw.data.paramCategoryList)))||[]).forEach(c=>{(c.fieldList||[]).forEach(f=>out.push({cat:c.name||c.categoryName||c.title||'',key:f.key||f.name||f.label||f.storageName||'',sn:f.storageName||'',value:f.value,unit:f.unit||''}));});return out;}
+function fget(fields,...res){for(const re of res){const f=fields.find(x=>re.test(x.key)||re.test(x.sn));if(f&&f.value!=null&&f.value!=='')return f;}return null;}
+const fnum=(fields,...res)=>{const f=fget(fields,...res);return f?num(f.value):null;};
+function decode(fields){
+  const pv=[];
+  for(let i=1;i<=6;i++){
+    const v=fnum(fields,new RegExp(`DC.?Voltage.?PV${i}\\b`,'i'),new RegExp(`^DC_V_PV${i}$`,'i'));
+    const c=fnum(fields,new RegExp(`DC.?Current.?PV${i}\\b`,'i'),new RegExp(`^DC_C_PV${i}$|^DC_I_PV${i}$`,'i'));
+    const p=fnum(fields,new RegExp(`DC.?Power.?PV${i}\\b`,'i'),new RegExp(`^DC_P_PV${i}$`,'i'));
+    const day=fnum(fields,new RegExp(`PV${i}.?Daily.?Generation`,'i'));
+    const tot=fnum(fields,new RegExp(`PV${i}.?Total.?Generation`,'i'));
+    if(v!=null||p!=null||day!=null)pv.push({v,i:c,p:p!=null?p:(v!=null&&c!=null?v*c:null),day,tot});
+  }
+  const st=fget(fields,/Operating.?Status/i,/^Running.?Status/i,/Device.?Status/i);
+  const prot={
+    ov1:fnum(fields,/First.?Overvoltage.?Protection.?Value/i),ov10:fnum(fields,/10.?Minutes?.?Overvoltage/i),
+    uv1:fnum(fields,/First.?Undervoltage.?Protection.?Value/i),of1:fnum(fields,/First.?Overfrequency.?Protection.?Value/i),
+    uf1:fnum(fields,/First.?Underfrequency.?Protection.?Value/i),ovRec:fnum(fields,/Overvoltage.?Recovery/i),
+    reconnect:fnum(fields,/Grid.?Reconnection.?Time/i),otemp:fnum(fields,/Overtemperature.?Protection/i)};
+  const pvTot=pv.reduce((a,x)=>a+(x.tot||0),0);
+  return{pv,
+    pac:fnum(fields,/^AC.?Power/i,/AC.?Output.?Power/i,/^Output.?Power$/i),
+    vac:fnum(fields,/^AC.?Voltage/i,/Grid.?Voltage$/i),
+    iac:fnum(fields,/^AC.?Current/i),
+    freq:fnum(fields,/frequency/i),
+    eday:fnum(fields,/Daily.?Production/i,/Today.?(Generation|Production|Energy)/i),
+    etot:fnum(fields,/^Total.?(Production|Generation)/i,/Cumulative/i)??(pvTot||null),
+    temp:fnum(fields,/^Temperature/i,/Inverter.?Temp/i,/Radiator/i),
+    status:st?String(st.value):'',
+    mode:(fget(fields,/Work.?Mode/i)||{}).value||'',
+    rated:(()=>{const f=fget(fields,/Rated.?Power/i);if(!f)return null;const v=num(f.value);return v==null?null:(/kw/i.test(f.unit)||v<50?v*1000:v);})(),
+    model:(fget(fields,/Device.?Type/i,/Model/i)||{}).value||'',
+    sn:(fget(fields,/^SN\d*$/i,/Serial/i)||{}).value||'',
+    insX:fnum(fields,/Insulation.?Impedance.?R?X/i),insY:fnum(fields,/Insulation.?Impedance.?R?Y/i),
+    prot};
+}
+
+/* ================= state ================= */
+const ST={stations:[],devices:[],invs:[],cur:{},flow:null,signal:null,lastPoll:0,lastData:0,polling:false,selDate:todayStr(),weather:null,wxAt:0,turbo:null,playIdx:null};
+
+/* ================= sign-in ================= */
+async function doSignIn(){
+  const u=$('inUser').value.trim(),p=$('inPass').value;
+  if(!u||!p){$('inMsg').textContent='Enter e-mail and password.';return;}
+  $('inMsg').textContent='Signing in…';$('inGo').disabled=true;
+  try{const h=await sha256hex(p);await login(u,h);S.user=u;S.keep=$('inKeep').checked;S.pwHash=S.keep?h:'';saveS();$('inPass').value='';
+    $('inMsg').textContent='';showSignIn(false);await setupPlant(true);await poll(true);}
+  catch(e){$('inMsg').textContent=e instanceof AuthErr?'Wrong e-mail or password ('+e.message+').':e.message;}
+  finally{$('inGo').disabled=false;}
+}
+function showSignIn(on){$('signCard').hidden=!on;if(on){$('inUser').value=S.user||'';setStat('','Not signed in');}}
+async function setupPlant(force){
+  if(force||!S.stationId){ST.stations=await TS.stations();
+    if(!ST.stations.length)throw new Error('No plant found in this TSUN account');
+    const keep=ST.stations.find(s=>String(s.id??s.stationId)===String(S.stationId));
+    const st=keep||ST.stations[0];S.stationId=st.id??st.stationId;S.stationName=st.name||st.stationName||'My plant';saveS();fillStations();}
+  if(force||!S.devIds.length||!ST.devices.length){
+    ST.devices=await TS.devices(S.stationId);
+    const inv=ST.devices.filter(d=>{const t=Number(d.deviceType??d.type);return t!==18&&t!==5;});
+    S.devIds=(inv.length?inv:ST.devices).map(d=>({id:d.deviceId??d.id,sn:d.deviceSn||d.sn||d.serialNumber||'',type:d.deviceType,name:d.deviceName||d.name||''})).filter(d=>d.id!=null);
+    saveS();fillDevSel();
+  }
+  $('plantName').textContent=S.stationName||'TSUN Solar';
+}
+function fillStations(){const sel=$('stationSel');sel.innerHTML=(ST.stations.length?ST.stations:[{id:S.stationId,name:S.stationName}]).map(s=>`<option value="${esc(s.id??s.stationId)}">${esc(s.name||s.stationName||'Plant')}</option>`).join('');sel.value=String(S.stationId);}
+function fillDevSel(){$('devSel').innerHTML=S.devIds.map((d,i)=>`<option value="${i}">${esc(d.name||d.sn||('Microinverter '+(i+1)))}</option>`).join('');$('devSel').value=String(S.devSel||0);}
+
+/* ================= polling ================= */
+let pollTimer=null;
+function schedule(){clearTimeout(pollTimer);const night=isNight(Date.now());const min=night?30:Math.max(5,Number(S.every)||5);pollTimer=setTimeout(()=>poll(),min*60000);}
+async function poll(manual){
+  if(ST.polling)return;if(!TOK&&!(S.keep&&S.pwHash)){showSignIn(true);return;}
+  ST.polling=true;if(manual)setStat('warn','Refreshing…');
+  try{
+    await setupPlant(false);
+    const today=todayStr();
+    const flow=await TS.flow(S.stationId,today).catch(e=>{if(e instanceof AuthErr)throw e;log('flow: '+e.message);return null;});
+    ST.flow=flow;
+    ST.invs=[];
+    for(const d of S.devIds){
+      try{const raw=await TS.devData(S.stationId,d.id);const fields=flatten(raw);if(fields.length){DEVINFO[d.id]={fields,t:Date.now()};}
+        ST.invs.push({dev:d,fields,dec:decode(fields)});}
+      catch(e){if(e instanceof AuthErr)throw e;log('device '+d.id+': '+e.message);const c=DEVINFO[d.id];if(c)ST.invs.push({dev:d,fields:c.fields,dec:decode(c.fields),stale:true});}
+    }
+    saveDev();
+    if(S.devIds[0]&&(!ST.signalAt||Date.now()-ST.signalAt>30*60000)){try{const c=await TS.comm(S.devIds[0].id);const sig=c.map(x=>num(x.signalIntensity)).find(v=>v!=null);ST.signal=sig??null;ST.signalAt=Date.now();}catch(e){if(e instanceof AuthErr)throw e;}}
+    await record(today);
+    ST.lastPoll=Date.now();
+    if(!ST.weather||Date.now()-ST.wxAt>3600000)loadWeather();
+    runAlerts();
+    pushWidget();
+  }catch(e){
+    if(e instanceof AuthErr){showSignIn(true);$('inMsg').textContent=e.message;}
+    else{setStat('bad','Could not reach TSUN cloud');toast(e.message);log('poll error: '+e.message);}
+  }finally{ST.polling=false;renderAll();schedule();}
+}
+/* Combine all microinverters into one reading and store it in today's record */
+function combined(){
+  const invs=ST.invs;if(!invs.length)return null;const d0=invs[0].dec;
+  const sum=k=>{let s=0,any=false;invs.forEach(x=>{const v=x.dec[k];if(v!=null){s+=v;any=true;}});return any?s:null;};
+  const pv=[];invs.forEach(x=>x.dec.pv.forEach(p=>pv.push(p)));
+  let pac=sum('pac');const fl=ST.flow||{};
+  const gp=num(fl.generationPower);if(pac==null&&gp!=null)pac=gp<50&&(d0.rated||1000)>=300&&gp>0&&gp<(d0.rated||1000)/1000*1.3?gp*1000:gp;
+  let eday=sum('eday');const gv=num(fl.generationValue??fl.generationToday);if(eday==null&&gv!=null)eday=gv;
+  const pvday=pv.reduce((a,p)=>a+(p.day||0),0);
+  return{pac,eday,pvday:pvday||null,etot:sum('etot'),vac:d0.vac,iac:sum('iac'),freq:d0.freq,temp:Math.max(...invs.map(x=>x.dec.temp??-99))>-99?Math.max(...invs.map(x=>x.dec.temp??-99)):null,
+    pv,status:d0.status,rated:sum('rated'),signal:ST.signal,
+    upd:num(fl.lastUpdateTime)?num(fl.lastUpdateTime)*1000:null,net:fl.networkStatus||''};
+}
+async function record(date){
+  const c=combined();if(!c)return;ST.cur=c;
+  const t=Date.now();const rec=await getDay(date);
+  const s={t,p:c.pac,e:c.eday,v:c.vac,f:c.freq,tc:c.temp,st:c.status,pv:c.pv.map(p=>[p.v,p.i,p.p,p.day])};
+  const last=rec.samples[rec.samples.length-1];
+  const same=last&&last.p===s.p&&last.e===s.e&&last.v===s.v&&t-last.t<4*60000;
+  if(!same){rec.samples.push(s);}
+  rec.kwh=c.eday;rec.pvk=c.pv.map(p=>p.day);rec.peak=Math.max(rec.peak||0,c.pac||0);rec.upd=t;
+  ST.lastData=c.upd||t;
+  await putDay(rec);
+  if(c.eday!=null){DAILY[date]={kwh:c.eday,src:'live',pv:c.pv.map(p=>p.day)};saveDaily();}
+}
+
+/* ================= weather, sun, expected output ================= */
+const kWp=()=>(Number(S.panelW)||0)*(Number(S.panels)||0)/1000||1;
+const ratedW=()=>ST.cur.rated||(ST.invs[0]&&ST.invs[0].dec.rated)||null;
+async function loadWeather(){
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&hourly=global_tilted_irradiance,temperature_2m,cloud_cover&daily=sunrise,sunset&tilt=${S.tilt}&azimuth=${S.az}&past_days=60&forecast_days=3&timezone=auto&timeformat=unixtime`;
+  const r=await http('GET',u,{},'');
+  try{const j=JSON.parse(r.text);if(j.hourly){ST.weather=j;ST.wxAt=Date.now();localStorage.setItem('ts_wx',r.text);log('Weather loaded');renderAll();}}catch(e){log('weather: '+(r.error||r.status));}
+}
+try{const w=localStorage.getItem('ts_wx');if(w)ST.weather=JSON.parse(w);}catch(e){}
+function sunTimes(date){const w=ST.weather;if(w&&w.daily){const base=parseYmd(date).getTime()/1000;const i=w.daily.time.findIndex(t=>Math.abs(t-base)<43200+3600);if(i>=0)return{rise:w.daily.sunrise[i]*1000,set:w.daily.sunset[i]*1000};}
+  const b=parseYmd(date).getTime();return{rise:b+6.2*3600000,set:b+18.4*3600000};}
+function isNight(t){const s=sunTimes(ymd(new Date(t)));return t<s.rise-20*60000||t>s.set+30*60000;}
+/* hourly GTI is the mean of the previous hour; place it at the middle of that hour */
+function gtiSeries(date){const w=ST.weather;if(!w||!w.hourly)return[];const b=parseYmd(date).getTime(),e=b+86400000;const out=[];w.hourly.time.forEach((t,i)=>{const ms=t*1000-1800000;if(ms>=b-3600000&&ms<=e+3600000)out.push([ms,w.hourly.global_tilted_irradiance[i]||0,w.hourly.temperature_2m[i]]);});return out;}
+function expectedPts(date){const pr=prValue();const cap=ratedW()||1e9;return gtiSeries(date).map(([t,g,tc])=>{const cell=tc+g/800*25;const tf=1-0.0035*Math.max(0,cell-25);return[t,Math.min(cap,g/1000*kWp()*1000*pr*tf)];});}
+function dayIrr(date){const s=gtiSeries(date).filter(p=>ymd(new Date(p[0]+1800000))===date||ymd(new Date(p[0]))===date);if(!s.length)return null;return s.reduce((a,p)=>a+p[1],0)/1000;} // kWh/m2
+function dayKwh(date){const d=DAILY[date];return d?d.kwh:null;}
+function prOf(date){const k=dayKwh(date),h=dayIrr(date);return k!=null&&h&&h>0.3?k/(h*kWp()):null;}
+function prValue(){const vals=[];for(let i=1;i<=30;i++){const d=addDays(todayStr(),-i);const p=prOf(d);if(p!=null&&p>0.3&&p<1.1)vals.push(p);}if(vals.length>=3){vals.sort((a,b)=>a-b);return vals[Math.floor(vals.length/2)];}return Number(S.pr)||0.8;}
+function forecastKwh(date){const pts=expectedPts(date);if(!pts.length)return null;return pts.reduce((a,p)=>a+p[1],0)/1000;}
+
+/* ================= status ================= */
+function statusInfo(){
+  const c=ST.cur;if(!c||c.pac===undefined)return{cls:'',txt:TOK?'Waiting for data':'Not signed in'};
+  const now=Date.now();const age=(now-(ST.lastData||ST.lastPoll))/60000;const night=isNight(now);
+  const st=(c.status||'').toLowerCase();const pvMax=Math.max(0,...c.pv.map(p=>p.v||0));
+  if(/offline/i.test(c.net)&&!night)return{cls:'bad',txt:'Inverter offline in the cloud'};
+  if(age>Number(S.off||45)&&!night)return{cls:'warn',txt:`No new data for ${Math.round(age)} min`};
+  if(night||(st.includes('fault')&&pvMax<25))return{cls:'sleep',txt:'Sleeping (no sun)'+(c.pac?'':'')};
+  if(st.includes('fault'))return{cls:'bad',txt:'Fault reported by the inverter'};
+  if(st.includes('normal')||st.includes('run')||(c.pac||0)>0)return{cls:'on',txt:'Producing '+fW(c.pac)};
+  return{cls:'warn',txt:c.status||'Standby'};
+}
+function setStat(cls,txt){$('statDot').className='dot '+cls;$('statTxt').textContent=txt;}
+
+/* ================= charts ================= */
+function niceMax(v){if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));const n=v/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p;}
+function lineChart(el,o){
+  const W=el.clientWidth||340,H=o.h||210,L=o.left??40,R=o.right??8,T=10,B=22;
+  const ser=o.series.filter(s=>s.pts&&s.pts.length);
+  if(!ser.length){el.innerHTML=`<div class="empty">${o.empty||'No data for this day yet.'}</div>`;return;}
+  const x0=o.x0,x1=o.x1;let yMin=o.yMin??0,yMax=o.yMax;
+  if(yMax==null){let m=-Infinity,n=Infinity;ser.forEach(s=>{if(s.norm)return;s.pts.forEach(p=>{if(p[1]!=null){m=Math.max(m,p[1]);n=Math.min(n,p[1]);}});});(o.refs||[]).forEach(r=>{m=Math.max(m,r.y);n=Math.min(n,r.y);});
+    if(o.yMin==null&&o.tight){const pad=(m-n)*0.1||1;yMin=Math.floor(n-pad);yMax=Math.ceil(m+pad);}else yMax=niceMax(m>0?m*1.05:1);}
+  const X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>T+(1-(v-yMin)/(yMax-yMin||1))*(H-T-B);
+  let g='';for(let i=0;i<=4;i++){const v=yMin+(yMax-yMin)*i/4;const y=Y(v);g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-4}" y="${y+3}" text-anchor="end">${o.yFmt?o.yFmt(v):fmt(v,0)}</text>`;}
+  const span=(x1-x0)/3600000;const step=span>30?24:span>13?3:2;
+  for(let h=Math.ceil(x0/3600000/step)*step;h*3600000<=x1;h+=step){const t=h*3600000;const d=new Date(t);if(o.xHours!==false){const lab=span>30?(d.getDate()+'/'+(d.getMonth()+1)):pad(d.getHours());g+=`<text x="${X(t)}" y="${H-6}" text-anchor="middle">${lab}</text>`;}}
+  (o.refs||[]).forEach(r=>{const y=Y(r.y);if(y<T-1||y>H-B+1)return;g+=`<line class="ref" stroke="${r.c||'var(--ink-3)'}" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${W-R-2}" y="${y-3}" text-anchor="end" style="fill:${r.c||'var(--ink-3)'}">${esc(r.l)}</text>`;});
+  (o.bands||[]).forEach(b=>{g+=`<rect x="${X(b[0])}" y="${T}" width="${Math.max(2,X(b[1])-X(b[0]))}" height="${H-T-B}" fill="var(--bad)" opacity=".12"/>`;});
+  ser.forEach(s=>{let mn=Infinity,mx=-Infinity;if(s.norm){s.pts.forEach(p=>{if(p[1]!=null){mn=Math.min(mn,p[1]);mx=Math.max(mx,p[1]);}});if(mx===mn){mx+=1;mn-=1;}}
+    const yy=v=>s.norm?T+(1-(v-mn)/(mx-mn))*(H-T-B)*0.9+(H-T-B)*0.05:Y(v);
+    let d='',prev=null;const pts=s.pts.filter(p=>p[0]>=x0&&p[0]<=x1);s.pts=pts;pts.forEach(p=>{if(p[1]==null){prev=null;return;}const gap=prev&&p[0]-prev[0]>(s.gap||o.gap||25*60000);d+=(!prev||gap?'M':'L')+X(p[0]).toFixed(1)+','+yy(p[1]).toFixed(1);prev=p;});
+    if(s.fill){const f=s.pts.filter(p=>p[1]!=null);if(f.length>1)g+=`<path d="M${X(f[0][0])},${Y(yMin)}L${f.map(p=>X(p[0]).toFixed(1)+','+yy(p[1]).toFixed(1)).join('L')}L${X(f[f.length-1][0])},${Y(yMin)}Z" fill="${s.c}" opacity=".14"/>`;}
+    g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w||1.8}" ${s.dash?'stroke-dasharray="4 4"':''} stroke-linejoin="round"/>`;s._y=yy;});
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}">${g}<line class="xh" id="xh" x1="0" x2="0" y1="${T}" y2="${H-B}" style="display:none"/></svg><div class="tip"></div>`;
+  const svg=el.querySelector('svg'),tip=el.querySelector('.tip'),xh=svg.querySelector('#xh');
+  const move=ev=>{const r=svg.getBoundingClientRect();const px=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left;const t=x0+(px/r.width*W-L)/(W-L-R)*(x1-x0);if(t<x0||t>x1){tip.style.display='none';xh.style.display='none';return;}
+    let rows='';ser.forEach(s=>{let best=null;s.pts.forEach(p=>{if(p[1]!=null&&(!best||Math.abs(p[0]-t)<Math.abs(best[0]-t)))best=p;});if(best&&Math.abs(best[0]-t)<(o.snap||40*60000))rows+=`<div><span class="sw" style="background:${s.c}"></span> ${esc(s.n)}: ${s.f?s.f(best[1]):fmt(best[1],1)}</div>`;});
+    if(!rows){tip.style.display='none';return;}const d=new Date(t);tip.innerHTML=`<b>${o.tipT?o.tipT(t):hm(t)}</b>${rows}`;tip.style.display='block';const xp=px/r.width*W;xh.setAttribute('x1',xp);xh.setAttribute('x2',xp);xh.style.display='';
+    const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,px+10),r.width-tw)+'px';tip.style.top='4px';};
+  svg.addEventListener('pointermove',move);svg.addEventListener('touchmove',move,{passive:true});svg.addEventListener('pointerleave',()=>{tip.style.display='none';xh.style.display='none';});
+}
+function barChart(el,o){
+  const W=el.clientWidth||340,H=o.h||180,L=38,R=6,T=10,B=22;const n=o.vals.length;if(!n||o.vals.every(v=>v==null)){el.innerHTML=`<div class="empty">${o.empty||'No data yet.'}</div>`;return;}
+  const mx=niceMax(Math.max(...o.vals.map(v=>v||0),...(o.line||[]).map(v=>v||0),o.ref||0)*1.05);const bw=(W-L-R)/n;const Y=v=>T+(1-v/mx)*(H-T-B);
+  let g='';for(let i=0;i<=4;i++){const v=mx*i/4,y=Y(v);g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-4}" y="${y+3}" text-anchor="end">${fmt(v,v<10&&mx<10?1:0)}</text>`;}
+  const every=Math.ceil(n/12);
+  o.vals.forEach((v,i)=>{const x=L+i*bw;if(v!=null)g+=`<rect x="${x+bw*0.14}" y="${Y(v)}" width="${bw*0.72}" height="${Math.max(0,Y(0)-Y(v))}" rx="2" fill="${o.colors?o.colors[i]:o.c}" data-i="${i}"/>`;if(i%every===0)g+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${esc(o.labels[i])}</text>`;});
+  if(o.line){let d='';o.line.forEach((v,i)=>{if(v==null)return;d+=(d?'L':'M')+(L+i*bw+bw/2)+','+Y(v);});g+=`<path d="${d}" fill="none" stroke="var(--ink-3)" stroke-width="1.4" stroke-dasharray="4 3"/>`;}
+  if(o.ref)g+=`<line class="ref" stroke="var(--ink-3)" x1="${L}" x2="${W-R}" y1="${Y(o.ref)}" y2="${Y(o.ref)}"/>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}">${g}</svg><div class="tip"></div>`;
+  const svg=el.querySelector('svg'),tip=el.querySelector('.tip');
+  const show=ev=>{const r=svg.getBoundingClientRect();const px=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left;const i=Math.floor((px/r.width*W-L)/bw);if(i<0||i>=n){tip.style.display='none';return;}tip.innerHTML=o.tip(i);tip.style.display='block';tip.style.left=Math.min(Math.max(0,px+8),r.width-tip.offsetWidth)+'px';tip.style.top='4px';};
+  svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',()=>tip.style.display='none');
+}
+
+/* ================= day data helpers ================= */
+const PCOL=['var(--s4)','var(--s1)','var(--s5)','var(--s6)','var(--s3)','var(--s2)'];
+async function dayData(date){
+  const rec=await getDay(date);
+  let pts=rec.samples.map(s=>[s.t,s.p]);
+  if(rec.cloud&&rec.cloud.length){const own=new Set(pts.map(p=>Math.round(p[0]/300000)));rec.cloud.forEach(p=>{if(!own.has(Math.round(p[0]/300000)))pts.push(p);});pts.sort((a,b)=>a[0]-b[0]);}
+  return{rec,pts};
+}
+function energyFrom(pts){let e=0;for(let i=1;i<pts.length;i++){const dt=(pts[i][0]-pts[i-1][0])/3600000;if(dt>0&&dt<0.6&&pts[i][1]!=null&&pts[i-1][1]!=null)e+=(pts[i][1]+pts[i-1][1])/2*dt;}return e/1000;}
+
+/* ================= renderers ================= */
+async function renderAll(){
+  const s=statusInfo();if(TOK||S.pwHash)setStat(s.cls,s.txt);
+  const date=ST.selDate;const isToday=date===todayStr();
+  $('dSel').value=date;$('dNext').disabled=isToday;
+  const {rec,pts}=await dayData(date);ST.dayRec=rec;ST.dayPts=pts;
+  renderKpis(rec,pts,isToday);renderFlow(rec,isToday);renderLive(isToday);renderPower(rec,pts);renderPanels(rec,isToday);renderGrid(rec);renderHist();renderPerf();renderMoney();renderHealth();renderCompare(rec);renderDevice();renderSettings();
+}
+function dayStats(rec,pts){
+  const kwh=rec.kwh??dayKwh(rec.date)??(pts.length>3?energyFrom(pts):null);
+  let peak=null,peakT=null;pts.forEach(p=>{if(p[1]!=null&&(peak==null||p[1]>peak)){peak=p[1];peakT=p[0];}});
+  return{kwh,peak,peakT,yieldk:kwh!=null?kwh/kWp():null};
+}
+function renderKpis(rec,pts,isToday){
+  const c=ST.cur||{};const ds=dayStats(rec,pts);const fc=forecastKwh(rec.date);
+  const save=ds.kwh!=null?ds.kwh*blendRate():null;
+  const k=[];
+  if(isToday)k.push({h:1,l:'Power now',v:fW(c.pac),n:ratedW()?Math.round((c.pac||0)/ratedW()*100)+'% of '+fW(ratedW())+' rated':(c.status||'')});
+  else k.push({h:1,l:'Peak power',v:fW(ds.peak),n:ds.peakT?'at '+hm(ds.peakT):'No readings kept for this day'});
+  k.push({l:isToday?'Generated today':'Generated',v:fmt(ds.kwh,2)+'<small>kWh</small>',n:fc!=null?(isToday?'Forecast '+fmt(fc,1)+' kWh':'Expected '+fmt(fc,1)+' kWh'):(DAILY[rec.date]?.src==='cloud'?'From TSUN cloud':'')});
+  k.push({l:'Specific yield',v:fmt(ds.yieldk,2)+'<small>kWh/kWp</small>',n:fmt(kWp(),2)+' kWp array'});
+  k.push({l:'Saved',v:rupee(save),n:'CO₂ avoided '+fmt(ds.kwh!=null?ds.kwh*0.72:null,1)+' kg'});
+  if(isToday)k.push({l:'Lifetime',v:fmt(c.etot,0)+'<small>kWh</small>',n:'Worth '+rupee((c.etot||0)*blendRate())});
+  $('kpis').innerHTML=k.map(x=>`<div class="kpi ${x.h?'hero':''}"><div class="lab">${x.l}</div><div class="v">${x.v}</div><div class="n">${esc(x.n)}</div></div>`).join('');
+}
+/* energy flow: panels -> microinverter -> home / KSEB grid */
+function renderFlow(rec,isToday,idx){
+  let pac,pvs,t;
+  if(idx!=null&&rec.samples[idx]){const s=rec.samples[idx];pac=s.p;pvs=(s.pv||[]).map(a=>({p:a[2],v:a[0]}));t=s.t;}
+  else if(isToday&&ST.cur.pv){pac=ST.cur.pac;pvs=ST.cur.pv.map(p=>({p:p.p,v:p.v}));t=ST.lastData;}
+  else{const s=rec.samples[rec.samples.length-1];if(s){pac=s.p;pvs=(s.pv||[]).map(a=>({p:a[2],v:a[0]}));t=s.t;}else{pac=null;pvs=[];}}
+  $('flowTime').textContent=t?hm(t):'';
+  const n=Math.max(1,pvs.length);const W=520,H=230;const invX=280,invY=115;
+  const load=Number(S.load)||0;const home=load&&pac!=null?Math.min(load,pac):null;const exp=home!=null?Math.max(0,pac-home):null;
+  const dur=w=>w>0?Math.max(0.5,3.2-Math.log10(w+1)):0;
+  let g='';
+  pvs.forEach((p,i)=>{const y=n===1?invY:30+i*(170/(n-1));const path=`M78,${y} C170,${y} 180,${invY} ${invX-34},${invY}`;g+=`<path class="wire" d="${path}"/>`;if((p.p||0)>1)g+=`<path class="run" d="${path}" stroke="${PCOL[i%6]}" style="animation-duration:${dur(p.p)}s"/>`;
+    g+=`<rect class="node" x="8" y="${y-22}" width="70" height="44" rx="8"/><text x="43" y="${y-5}" text-anchor="middle" class="l">PV${i+1}</text><text x="43" y="${y+12}" text-anchor="middle">${fW(p.p)}</text>`;});
+  if(!pvs.length)g+=`<rect class="node" x="8" y="${invY-22}" width="70" height="44" rx="8"/><text x="43" y="${invY+4}" text-anchor="middle" class="l">Panels</text>`;
+  g+=`<rect class="node" x="${invX-34}" y="${invY-32}" width="68" height="64" rx="10"/><text x="${invX}" y="${invY-10}" text-anchor="middle" class="l">Micro</text><text x="${invX}" y="${invY+6}" text-anchor="middle" class="l">inverter</text><text x="${invX}" y="${invY+22}" text-anchor="middle">${fW(pac)}</text>`;
+  if(home!=null){
+    const p1=`M${invX+34},${invY} C380,${invY} 380,60 432,60`,p2=`M${invX+34},${invY} C380,${invY} 380,170 432,170`;
+    g+=`<path class="wire" d="${p1}"/><path class="wire" d="${p2}"/>`;if(home>1)g+=`<path class="run" d="${p1}" stroke="var(--s3)" style="animation-duration:${dur(home)}s"/>`;if(exp>1)g+=`<path class="run" d="${p2}" stroke="var(--s1)" style="animation-duration:${dur(exp)}s"/>`;
+    g+=`<rect class="node" x="432" y="36" width="82" height="48" rx="8"/><text x="473" y="55" text-anchor="middle" class="l">Home (est.)</text><text x="473" y="72" text-anchor="middle">${fW(home)}</text>`;
+    g+=`<rect class="node" x="432" y="146" width="82" height="48" rx="8"/><text x="473" y="165" text-anchor="middle" class="l">KSEB (est.)</text><text x="473" y="182" text-anchor="middle">${fW(exp)}</text>`;
+  }else{
+    const p1=`M${invX+34},${invY} L432,${invY}`;g+=`<path class="wire" d="${p1}"/>`;if((pac||0)>1)g+=`<path class="run" d="${p1}" stroke="var(--s3)" style="animation-duration:${dur(pac)}s"/>`;
+    g+=`<rect class="node" x="432" y="${invY-30}" width="82" height="60" rx="8"/><text x="473" y="${invY-10}" text-anchor="middle" class="l">Home and</text><text x="473" y="${invY+4}" text-anchor="middle" class="l">KSEB grid</text><text x="473" y="${invY+21}" text-anchor="middle">${fW(pac)}</text>`;
+  }
+  const v=idx!=null&&rec.samples[idx]?rec.samples[idx].v:(isToday?ST.cur.vac:(rec.samples[rec.samples.length-1]||{}).v);
+  g+=`<text x="473" y="${H-4}" text-anchor="middle" class="l">${v!=null?fmt(v,1)+' V':''}</text>`;
+  $('flow').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>`+(home==null?'':'<p class="note" style="text-align:center">Home and KSEB split is estimated from the home load in Settings. Without a smart meter the inverter only knows what it produces.</p>');
+  const sc=$('flowScrub');sc.max=Math.max(0,rec.samples.length-1);
+}
+const TILE_DEFS={
+  pac:['Power now',c=>fW(c.pac)],eday:['Today',c=>fmt(c.eday,2)+' kWh'],etot:['Lifetime',c=>fmt(c.etot,0)+' kWh'],vac:['Grid voltage',c=>fmt(c.vac,1)+' V'],iac:['AC current',c=>fmt(c.iac,2)+' A'],
+  freq:['Frequency',c=>fmt(c.freq,2)+' Hz'],temp:['Temperature',c=>fmt(c.temp,1)+' °C'],signal:['Wi-Fi signal',c=>c.signal!=null?fmt(c.signal,0)+(c.signal<=0?' dBm':'%'):'--'],status:['Status',c=>statusInfo().txt],
+  pv1p:['PV1 power',c=>fW(c.pv[0]?.p)],pv2p:['PV2 power',c=>fW(c.pv[1]?.p)],pv1v:['PV1 voltage',c=>fmt(c.pv[0]?.v,1)+' V'],pv2v:['PV2 voltage',c=>fmt(c.pv[1]?.v,1)+' V'],
+  pv1i:['PV1 current',c=>fmt(c.pv[0]?.i,2)+' A'],pv2i:['PV2 current',c=>fmt(c.pv[1]?.i,2)+' A'],pv1d:['PV1 today',c=>fmt(c.pv[0]?.day,2)+' kWh'],pv2d:['PV2 today',c=>fmt(c.pv[1]?.day,2)+' kWh'],
+  load:['Load factor',c=>ratedW()?fmt((c.pac||0)/ratedW()*100,0)+' %':'--'],exp:['Expected now',c=>fW(expNow())],ratio:['Actual vs expected',c=>{const e=expNow();return e>20?fmt((c.pac||0)/e*100,0)+' %':'--';}],
+  save:['Saved today',c=>rupee((c.eday||0)*blendRate())]};
+function expNow(){const pts=expectedPts(todayStr());const t=Date.now();let b=null;pts.forEach(p=>{if(!b||Math.abs(p[0]-t)<Math.abs(b[0]-t))b=p;});return b?b[1]:null;}
+function renderLive(isToday){
+  const c=ST.cur;const ex={};
+  if(!c||!c.pv){$('liveTiles').innerHTML='<div class="empty">No live reading yet.</div>';return;}
+  const extra=S.tiles.filter(k=>k.startsWith('f:'));
+  const allF=(ST.invs[0]||{}).fields||[];
+  $('liveTiles').innerHTML=S.tiles.map(k=>{if(k.startsWith('f:')){const f=allF.find(x=>(x.sn||x.key)===k.slice(2));return f?`<div class="tile"><div class="k">${esc(f.key)}</div><div class="v">${esc(f.value)} ${esc(f.unit)}</div></div>`:'';}const d=TILE_DEFS[k];return d?`<div class="tile"><div class="k">${d[0]}</div><div class="v">${d[1](c)}</div></div>`:'';}).join('');
+  const age=ST.lastData?Math.round((Date.now()-ST.lastData)/60000):null;
+  $('liveAge').textContent=age!=null?(age<1?'just now':age+' min ago'):'';
+  $('liveNote').textContent=isToday?'':'Live tiles always show the latest reading.';
+}
+function powSeriesDefs(rec,pts){
+  const pv=(i,j)=>rec.samples.map(s=>[s.t,s.pv&&s.pv[i]?s.pv[i][j]:null]);
+  const d={pac:{n:'AC power',c:'var(--s3)',pts,f:fW,fill:1},exp:{n:'Expected',c:'var(--ink-3)',pts:expectedPts(rec.date),f:fW,dash:1,w:1.3,gap:3*3600000}};
+  const npv=Math.max(0,...rec.samples.map(s=>(s.pv||[]).length));for(let i=0;i<npv;i++)d['pv'+(i+1)+'p']={n:'PV'+(i+1)+' DC',c:PCOL[i%6],pts:pv(i,2),f:fW,w:1.3};
+  return d;
+}
+function chipRow(el,defs,sel,onT){el.innerHTML=Object.entries(defs).map(([k,d])=>`<button class="chip" data-k="${k}" aria-pressed="${sel.includes(k)}"><span class="sw" style="background:${d.c}"></span>${esc(d.n)}</button>`).join('');
+  el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const k=b.dataset.k;const i=sel.indexOf(k);if(i>=0)sel.splice(i,1);else sel.push(k);saveS();onT();});}
+function renderPower(rec,pts){
+  const defs=powSeriesDefs(rec,pts);chipRow($('powLegend'),defs,S.pow,()=>renderPower(rec,pts));
+  const st=sunTimes(rec.date);const x0=Math.min(st.rise,...pts.map(p=>p[0]))-1800000,x1=Math.max(st.set,...pts.map(p=>p[0]))+1800000;
+  const ser=S.pow.filter(k=>defs[k]).map(k=>defs[k]);
+  lineChart($('powChart'),{series:ser,x0,x1,yFmt:v=>v>=1000?fmt(v/1000,1)+'k':fmt(v,0),refs:ratedW()?[{y:ratedW(),l:'rated '+fW(ratedW())}]:[]});
+  const ds=dayStats(rec,pts);const fc=forecastKwh(rec.date);
+  $('powNote').textContent=ds.peak!=null?'Peak '+fW(ds.peak)+' at '+hm(ds.peakT):'';
+  const src=rec.cloud&&rec.cloud.length?'TSUN cloud history plus this app\'s readings':'this app\'s readings';
+  $('powFoot').textContent=pts.length?`${pts.length} points from ${src}.`+(fc!=null&&ds.kwh!=null?` Actual ${fmt(ds.kwh,2)} kWh vs expected ${fmt(fc,2)} kWh from the weather (${fmt(ds.kwh/fc*100,0)}%).`:'')
+    :(rec.date===todayStr()?'The curve fills in while the app runs. Turn on "Keep running in the background" to record the whole day.':'No readings were kept for this day. The daily total still comes from the TSUN cloud.');
+}
+function renderPanels(rec,isToday){
+  let pvs=[];
+  if(isToday&&ST.cur.pv)pvs=ST.cur.pv;else{const s=rec.samples[rec.samples.length-1];if(s)pvs=(s.pv||[]).map(a=>({v:a[0],i:a[1],p:a[2],day:a[3]}));}
+  const lifetime=isToday?(ST.cur.pv||[]).map(p=>p.tot):[];
+  const maxDay=Math.max(0.01,...pvs.map(p=>p.day||0));
+  $('pvCards').innerHTML=pvs.length?pvs.map((p,i)=>`<div class="pv"><div class="h"><span class="lab"><span class="sw" style="background:${PCOL[i%6]}"></span> PV${i+1}</span><span class="hint">${fmt(p.v,1)} V · ${fmt(p.i,2)} A</span></div>
+    <div class="big">${fmt(p.day,2)}<small class="hint"> kWh</small></div><div class="meter"><i style="width:${(p.day||0)/maxDay*100}%;background:${PCOL[i%6]}"></i></div>
+    <div class="hint">${isToday?'Now '+fW(p.p):'Last '+fW(p.p)}${lifetime[i]!=null?' · lifetime '+fmt(lifetime[i],0)+' kWh':''}</div></div>`).join(''):'<div class="empty">No panel readings yet.</div>';
+  const st=sunTimes(rec.date);
+  const ser=[];const npv=Math.max(0,...rec.samples.map(s=>(s.pv||[]).length));for(let i=0;i<npv;i++)ser.push({n:'PV'+(i+1),c:PCOL[i%6],pts:rec.samples.map(s=>[s.t,s.pv&&s.pv[i]?s.pv[i][2]:null]),f:fW});
+  lineChart($('pvChart'),{series:ser,x0:st.rise-1800000,x1:st.set+1800000,h:170,yFmt:v=>fmt(v,0),empty:'The per-panel curve fills in while the app runs.'});
+  const chk=[];
+  if(pvs.length>=2){const days=pvs.map(p=>p.day||0);const mx=Math.max(...days),mn=Math.min(...days);const gap=mx>0.2?(mx-mn)/mx*100:0;
+    const lo=days.indexOf(mn)+1;
+    chk.push(gap>Number(S.gap)?{c:'warn',t:`PV${lo} made ${fmt(gap,0)}% less than the best panel today. Check for shade, dirt, a loose MC4 connector or a damaged panel.`}:{c:'good',t:`Panels are well matched today (difference ${fmt(gap,0)}%).`});
+    const vs=pvs.map(p=>p.v||0);if(Math.max(...vs)>20&&Math.min(...vs)<5)chk.push({c:'bad',t:`PV${vs.indexOf(Math.min(...vs))+1} shows almost no voltage while the other panel works: likely a disconnected or faulty panel or cable.`});
+  }
+  if(lifetime.length>=2&&lifetime.every(x=>x>10)){const mx=Math.max(...lifetime),mn=Math.min(...lifetime);chk.push({c:'info',t:`Over its life PV${lifetime.indexOf(mn)+1} has made ${fmt((mx-mn)/mx*100,1)}% less than PV${lifetime.indexOf(mx)+1}.`});}
+  $('pvChecks').innerHTML=chk.map(x=>`<div class="chk"><span class="ic ${x.c}">${x.c==='good'?'✓':'!'}</span><span>${esc(x.t)}</span></div>`).join('');
+  $('pvNote').textContent=pvs.length?pvs.length+' inputs':'';
+}
+function protLimits(){const d=(ST.invs[0]||{}).dec;if(d&&d.prot)return d.prot;const c=DEVINFO[(S.devIds[0]||{}).id];return c?decode(c.fields).prot:{};}
+function tripWindows(rec){
+  const exp=expectedPts(rec.date);const out=[];let cur=null;
+  const expAt=t=>{let b=null;exp.forEach(p=>{if(!b||Math.abs(p[0]-t)<Math.abs(b[0]-t))b=p;});return b?b[1]:0;};
+  const s=rec.samples;
+  for(let i=0;i<s.length;i++){const e=expAt(s[i].t);const down=(s[i].p===0||s[i].p==null)&&e>Math.max(80,kWp()*1000*0.12)&&s[i].p!==undefined;
+    if(down){if(!cur)cur={a:s[i].t,b:s[i].t,v:s[i].v,lost:0};cur.b=s[i].t;cur.v=Math.max(cur.v||0,s[i].v||0);const dt=i?Math.min(0.5,(s[i].t-s[i-1].t)/3600000):0.08;cur.lost+=e*dt/1000;}
+    else if(cur){out.push(cur);cur=null;}}
+  if(cur)out.push(cur);return out;
+}
+function renderGrid(rec){
+  const pr=protLimits();const k=S.gridK;
+  $('gridSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+  const st=sunTimes(rec.date);const x0=Math.min(st.rise-3600000,...rec.samples.map(s=>s.t)),x1=Math.max(st.set+3600000,...rec.samples.map(s=>s.t));
+  const trips=tripWindows(rec);
+  if(k==='v'){const refs=[];if(pr.ov1)refs.push({y:pr.ov1,l:'trip '+pr.ov1+' V',c:'var(--bad)'});if(S.vWarn&&(!pr.ov1||S.vWarn<pr.ov1))refs.push({y:Number(S.vWarn),l:'warn '+S.vWarn,c:'var(--warn)'});refs.push({y:230,l:'230 V'});
+    lineChart($('gridChart'),{series:[{n:'Grid voltage',c:'var(--s1)',pts:rec.samples.map(s=>[s.t,s.v]),f:v=>fmt(v,1)+' V'}],x0,x1,tight:true,refs,h:180,bands:trips.map(t=>[t.a-150000,t.b+150000])});}
+  else{const refs=[];if(pr.of1)refs.push({y:pr.of1,l:pr.of1+' Hz',c:'var(--bad)'});if(pr.uf1)refs.push({y:pr.uf1,l:pr.uf1+' Hz',c:'var(--bad)'});
+    lineChart($('gridChart'),{series:[{n:'Frequency',c:'var(--s6)',pts:rec.samples.map(s=>[s.t,s.f]),f:v=>fmt(v,2)+' Hz'}],x0,x1,tight:true,refs,h:180,yFmt:v=>fmt(v,1)});}
+  const vs=rec.samples.map(s=>s.v).filter(v=>v!=null&&v>50);
+  const mx=vs.length?Math.max(...vs):null,mn=vs.length?Math.min(...vs):null;
+  const over=rec.samples.filter(s=>s.v!=null&&s.v>=Number(S.vWarn)).length;
+  const lost=trips.reduce((a,t)=>a+t.lost,0);
+  let h=`<div class="split"><span>Highest / lowest</span><b>${fmt(mx,1)} V / ${fmt(mn,1)} V</b></div>`;
+  h+=`<div class="split"><span>Readings above ${S.vWarn} V</span><b>${over}</b></div>`;
+  h+=`<div class="split"><span>Stops in daylight</span><b>${trips.length}${lost>0.01?' · about '+fmt(lost,2)+' kWh lost':''}</b></div>`;
+  if(pr.ov1)h+=`<div class="split"><span>Inverter trip limits</span><b>${pr.uv1||'--'}–${pr.ov1} V, 10-min ${pr.ov10||'--'} V, ${pr.uf1||'--'}–${pr.of1||'--'} Hz</b></div>`;
+  if(trips.length)h+=trips.map(t=>`<div class="chk" style="margin-top:4px"><span class="ic ${t.v&&pr.ov1&&t.v>=pr.ov1-6?'bad':'warn'}">!</span><span>${hm(t.a)}–${hm(t.b)}: no output in sunshine${t.v?' (grid '+fmt(t.v,1)+' V)':''}${t.v&&pr.ov1&&t.v>=pr.ov1-6?'. Likely an over-voltage trip: ask KSEB to check the transformer tap or line voltage.':''}</span></div>`).join('');
+  $('gridStats').innerHTML=h;
+  $('gridNote').textContent=mx!=null?'max '+fmt(mx,0)+' V':'';
+}
+function histRange(){const k=S.hist;const t=todayStr();const d=parseYmd(t);
+  if(k==='7'||k==='30'){const n=Number(k);return{days:[...Array(n)].map((_,i)=>addDays(t,i-n+1))};}
+  if(k==='m'){const n=d.getDate();return{days:[...Array(n)].map((_,i)=>ymd(new Date(d.getFullYear(),d.getMonth(),i+1)))};}
+  if(k==='lm'){const a=new Date(d.getFullYear(),d.getMonth()-1,1);const n=new Date(d.getFullYear(),d.getMonth(),0).getDate();return{days:[...Array(n)].map((_,i)=>ymd(new Date(a.getFullYear(),a.getMonth(),i+1)))};}
+  return{months:[...Array(12)].map((_,i)=>{const m=new Date(d.getFullYear(),d.getMonth()-11+i,1);return m.getFullYear()+'-'+pad(m.getMonth()+1);})};}
+function renderHist(){
+  $('histSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.hist));
+  const r=histRange();let labels,vals,line,tip,colors;
+  if(r.days){labels=r.days.map(x=>String(parseYmd(x).getDate()));vals=r.days.map(dayKwh);line=r.days.map(x=>{const h=dayIrr(x);return h?h*kWp()*prValue():null;});
+    colors=r.days.map(x=>x===ST.selDate?'var(--s2)':'var(--s4)');
+    tip=i=>`<b>${parseYmd(r.days[i]).toDateString().slice(0,10)}</b>${fmt(vals[i],2)} kWh${line[i]!=null?'<br>expected '+fmt(line[i],2):''}${vals[i]!=null?'<br>'+rupee(vals[i]*blendRate()):''}`;}
+  else{labels=r.months.map(m=>['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m.slice(5))-1]);vals=r.months.map(m=>{let s=0,n=0;Object.entries(DAILY).forEach(([d,v])=>{if(d.startsWith(m)&&v.kwh!=null){s+=v.kwh;n++;}});return n?s:null;});
+    tip=i=>`<b>${r.months[i]}</b>${fmt(vals[i],1)} kWh`;}
+  barChart($('histChart'),{labels,vals,line,c:'var(--s4)',colors,tip,empty:'No days yet. Press "Fetch missing days".'});
+  if(r.days){const $$=$('histChart').querySelectorAll('rect');$$.forEach(b=>b.onclick=()=>{setDate(r.days[+b.dataset.i]);});}
+  const v=vals.filter(x=>x!=null);const tot=v.reduce((a,b)=>a+b,0);
+  const best=v.length?Math.max(...v):null;
+  $('histStats').innerHTML=v.length?`<div class="split"><span>Total</span><b>${fmt(tot,1)} kWh · ${rupee(tot*blendRate())}</b></div><div class="split"><span>${r.days?'Average a day':'Average a month'}</span><b>${fmt(tot/v.length,2)} kWh</b></div><div class="split"><span>${r.days?'Best day':'Best month'}</span><b>${fmt(best,2)} kWh</b></div>${r.days?`<div class="split"><span>Days with data</span><b>${v.length} of ${r.days.length}</b></div>`:''}`:'';
+  $('histNote').textContent=v.length?fmt(tot,1)+' kWh':'';
+}
+let histBusy=false;
+async function fetchHistory(){
+  if(histBusy||!S.stationId)return;histBusy=true;$('histFetch').disabled=true;
+  try{const r=histRange();let days=r.days||[...Array(365)].map((_,i)=>addDays(todayStr(),-i));days=days.filter(d=>d!==todayStr()&&(!DAILY[d]||DAILY[d].kwh==null));
+    if(S.install)days=days.filter(d=>d>=S.install);
+    let done=0;const seen=new Map();
+    for(const d of days){$('histNote').textContent=`fetching ${++done}/${days.length}`;
+      try{const f=await TS.flow(S.stationId,d);const v=num(f.generationValue??f.generationToday);
+        if(v!=null){seen.set(v,(seen.get(v)||0)+1);DAILY[d]={kwh:v,src:'cloud'};}
+      }catch(e){if(e instanceof AuthErr)throw e;}
+      if(done%5===0){saveDaily();renderHist();}await sleep(350);}
+    if(days.length>=5&&[...seen.values()].some(n=>n>=days.length*0.8)){log('The cloud gave the same total for every past day; it ignores the date. Past days removed.');days.forEach(d=>{if(DAILY[d]&&DAILY[d].src==='cloud')delete DAILY[d];});toast('The TSUN cloud does not return past days this way. History builds up while the app runs.',5000);}
+    saveDaily();
+  }catch(e){toast(e.message);}finally{histBusy=false;$('histFetch').disabled=false;renderHist();}
+}
+function renderPerf(){
+  const t=todayStr();const fT=forecastKwh(t),fN=forecastKwh(addDays(t,1)),fN2=forecastKwh(addDays(t,2));
+  const pr=prValue();const sel=ST.selDate;const prSel=prOf(sel);const irr=dayIrr(sel);
+  let h='';
+  if(!ST.weather)h+=`<p class="note">Forecast needs your location (Settings, then "Use my location"). Weather from Open-Meteo.</p>`;
+  else{
+    h+=`<div class="split"><span>Expected today</span><b>${fmt(fT,1)} kWh</b></div><div class="split"><span>Tomorrow</span><b>${fmt(fN,1)} kWh</b></div><div class="split"><span>Day after</span><b>${fmt(fN2,1)} kWh</b></div>`;
+    h+=`<div class="split"><span>Sunlight on panels (${sel===t?'today':sel})</span><b>${fmt(irr,2)} kWh/m²</b></div>`;
+    h+=`<div class="split"><span>Performance ratio (${sel===t?'today':sel})</span><b>${prSel!=null?fmt(prSel*100,0)+' %':'--'}</b></div>`;
+    h+=`<div class="split"><span>Typical performance ratio (30 days)</span><b>${fmt(pr*100,0)} %</b></div>`;
+    h+=`<p class="note" style="margin-top:6px">Performance ratio is what the panels made against what the sunlight allowed for a ${fmt(kWp(),2)} kWp array. 75–85% is healthy for a microinverter system in Kerala's heat; a slow fall over weeks usually means dusty panels.</p>`;
+  }
+  $('perfBody').innerHTML=h;
+  const days=[...Array(30)].map((_,i)=>addDays(t,i-29));const vals=days.map(d=>{const p=prOf(d);return p!=null?p*100:null;});
+  barChart($('perfChart'),{labels:days.map(d=>String(parseYmd(d).getDate())),vals,c:'var(--s1)',ref:80,h:150,tip:i=>`<b>${days[i]}</b>PR ${fmt(vals[i],0)}%<br>${fmt(dayKwh(days[i]),2)} kWh`,empty:'Performance ratio appears once daily totals and weather are both loaded.'});
+  $('perfNote').textContent=fN!=null?'Tomorrow ~'+fmt(fN,1)+' kWh':'';
+}
+function blendRate(){const s=(Number(S.self)||0)/100;return s*(Number(S.tariff)||0)+(1-s)*(Number(S.expRate)||0);}
+function renderMoney(){
+  const c=ST.cur||{};const life=c.etot;const net=(Number(S.cost)||0)-(Number(S.subsidy)||0);
+  const last30=[...Array(30)].map((_,i)=>dayKwh(addDays(todayStr(),-i-1))).filter(v=>v!=null);const avg=last30.length?last30.reduce((a,b)=>a+b,0)/last30.length:null;
+  const earned=life!=null?life*blendRate():null;
+  // billing month
+  const d=new Date();const bd=Number(S.billDay)||1;let start=new Date(d.getFullYear(),d.getMonth(),bd);if(start>d)start=new Date(d.getFullYear(),d.getMonth()-1,bd);
+  let mk=0,mn=0;for(let x=new Date(start);x<=d;x.setDate(x.getDate()+1)){const v=dayKwh(ymd(x));if(v!=null){mk+=v;mn++;}}
+  const days=Math.round((d-start)/86400000)+1;const projected=mn?mk/mn*30:null;
+  let h=`<div class="split"><span>This bill period (since ${start.getDate()}/${start.getMonth()+1})</span><b>${fmt(mk,1)} kWh · ${rupee(mk*blendRate())}</b></div>`;
+  h+=`<div class="split"><span>Projected for the full month</span><b>${fmt(projected,0)} kWh · ${rupee(projected!=null?projected*blendRate():null)}</b></div>`;
+  h+=`<div class="split"><span>Value of each solar unit</span><b>₹${fmt(blendRate(),2)}</b></div>`;
+  h+=`<div class="split"><span>Lifetime saved</span><b>${rupee(earned)}</b></div>`;
+  if(net>0){const left=earned!=null?Math.max(0,net-earned):null;const yrs=avg?net/(avg*365*blendRate()):null;
+    h+=`<div class="split"><span>Paid back</span><b>${earned!=null?fmt(Math.min(100,earned/net*100),1)+' %':'--'}</b></div><div class="meter"><i style="width:${earned!=null?Math.min(100,earned/net*100):0}%;background:var(--good)"></i></div>`;
+    h+=`<div class="split"><span>Payback time at the recent rate</span><b>${yrs?fmt(yrs,1)+' years':'--'}${left!=null&&avg?' · '+rupee(left)+' left':''}</b></div>`;}
+  h+=`<div class="split"><span>CO₂ avoided over the life</span><b>${fmt(life!=null?life*0.72/1000:null,2)} t (≈ ${fmt(life!=null?life*0.72/21:null,0)} tree-years)</b></div>`;
+  h+=`<p class="note" style="margin-top:6px">Under KSEB net metering, units used at home save the full unit price; units sent to the grid first cancel units you import, and any surplus at settlement is paid at the export price. Change the prices and the share used at home in Settings.</p>`;
+  $('moneyBody').innerHTML=h;
+  $('moneyNote').textContent=rupee(mk*blendRate())+' this bill';
+  // meter readings
+  const R=[...S.readings].sort((a,b)=>a.d<b.d?-1:1);
+  let t='';if(R.length){t=`<table class="tbl"><tr><th>Date</th><th class="r">Import</th><th class="r">Export</th><th class="r">Home used</th><th class="r">Solar at home</th><th></th></tr>`;
+    R.forEach((r,i)=>{let used='',selfp='';if(i>0){const p=R[i-1];const di=r.i-p.i,de=r.e-p.e;let gen=0,n=0;for(let x=p.d;x<r.d;x=addDays(x,1)){const v=dayKwh(x);if(v!=null){gen+=v;n++;}}
+      const span=Math.round((parseYmd(r.d)-parseYmd(p.d))/86400000);if(n>=span*0.8&&gen>0){const sc=gen-de;used=fmt(di+sc,0);selfp=fmt(sc/gen*100,0)+'%';}else used=fmt(di,0)+' imp';}
+      t+=`<tr><td>${r.d}</td><td class="r">${fmt(r.i,1)}</td><td class="r">${fmt(r.e,1)}</td><td class="r">${used}</td><td class="r">${selfp}</td><td><button class="btn sm" data-del="${esc(r.d)}">✕</button></td></tr>`;});t+='</table>';
+    const last=R.length>1?(()=>{const a=R[R.length-2],b=R[R.length-1];let g=0;for(let x=a.d;x<b.d;x=addDays(x,1))g+=dayKwh(x)||0;return g>0?Math.max(0,Math.min(100,(g-(b.e-a.e))/g*100)):null;})():null;
+    if(last!=null)t+=`<p class="note">Latest period: ${fmt(last,0)}% of solar was used at home. <button class="btn sm" id="useSelf">Use this in savings</button></p>`;}
+  else t='<p class="note">No readings yet.</p>';
+  $('mrTable').innerHTML=t;
+  $('mrTable').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.readings=S.readings.filter(r=>r.d!==b.dataset.del);saveS();renderMoney();});
+  const us=$('useSelf');if(us)us.onclick=()=>{const a=R[R.length-2],b=R[R.length-1];let g=0;for(let x=a.d;x<b.d;x=addDays(x,1))g+=dayKwh(x)||0;S.self=Math.round(Math.max(0,Math.min(100,(g-(b.e-a.e))/g*100)));saveS();renderAll();toast('Used at home set to '+S.self+'%');};
+}
+function healthList(){
+  const c=ST.cur||{};const d=(ST.invs[0]||{}).dec||{};const out=[];const si=statusInfo();
+  out.push({c:si.cls==='bad'?'bad':si.cls==='warn'?'warn':'good',t:'Status: '+si.txt});
+  if(c.temp!=null){const lim=d.prot&&d.prot.otemp||78;out.push({c:c.temp>lim-10?'warn':'good',t:`Inverter temperature ${fmt(c.temp,1)} °C (shuts down at ${lim} °C)`});}
+  if(d.insX!=null||d.insY!=null){const v=Math.min(d.insX??99,d.insY??99);out.push({c:v<0.03?'bad':'info',t:`Insulation resistance ${fmt(d.insX,2)} / ${fmt(d.insY,2)} MΩ. The reading is only meaningful in daylight; a value that stays near zero in sunshine can mean a damaged cable or wet connector.`});}
+  if(c.signal!=null){const bad=c.signal<=0?c.signal<-80:c.signal<30;out.push({c:bad?'warn':'good',t:`Wi-Fi signal ${fmt(c.signal,0)}${c.signal<=0?' dBm':'%'}${bad?': weak, data may drop. Move the router or add a repeater.':''}`});}
+  if(c.vac!=null){const pr=d.prot||{};out.push({c:c.vac>=(pr.ov1||264)-6?'bad':c.vac>=Number(S.vWarn)?'warn':'good',t:`Grid voltage ${fmt(c.vac,1)} V`});}
+  if(c.freq!=null)out.push({c:c.freq<49||c.freq>51?'warn':'good',t:`Grid frequency ${fmt(c.freq,2)} Hz`});
+  const age=ST.lastPoll?Math.round((Date.now()-ST.lastPoll)/60000):null;if(age!=null)out.push({c:'info',t:`Last checked ${age} min ago. The TSUN cloud gets new values about every 5 minutes.`});
+  return out;
+}
+function renderHealth(){
+  const l=healthList();$('healthChecks').innerHTML=l.map(x=>`<div class="chk"><span class="ic ${x.c}">${x.c==='good'?'✓':x.c==='info'?'i':'!'}</span><span>${esc(x.t)}</span></div>`).join('');
+  const bad=l.filter(x=>x.c==='bad'||x.c==='warn').length;$('healthNote').textContent=bad?bad+' to check':'All good';
+  const ev=[...EVENTS].reverse().slice(0,40);
+  $('eventLog').innerHTML=ev.length?`<table class="tbl">${ev.map(e=>`<tr><td class="mono" style="white-space:nowrap">${new Date(e.t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td><span class="pill ${e.c}">${esc(e.k)}</span> ${esc(e.m)}</td></tr>`).join('')}</table>`:'<p class="note">No events yet.</p>';
+}
+function cmpDefs(rec){const s=rec.samples;const d={pac:{n:'AC power',c:'var(--s3)',pts:s.map(x=>[x.t,x.p]),f:fW},vac:{n:'Grid V',c:'var(--s1)',pts:s.map(x=>[x.t,x.v]),f:v=>fmt(v,1)+' V'},freq:{n:'Frequency',c:'var(--s6)',pts:s.map(x=>[x.t,x.f]),f:v=>fmt(v,2)+' Hz'},temp:{n:'Temperature',c:'var(--s2)',pts:s.map(x=>[x.t,x.tc]),f:v=>fmt(v,1)+' °C'},eday:{n:'Energy today',c:'var(--s4)',pts:s.map(x=>[x.t,x.e]),f:v=>fmt(v,2)+' kWh'}};
+  const npv=Math.max(0,...s.map(x=>(x.pv||[]).length));for(let i=0;i<npv;i++){d['pv'+(i+1)+'v']={n:'PV'+(i+1)+' V',c:PCOL[(i+2)%6],pts:s.map(x=>[x.t,x.pv&&x.pv[i]?x.pv[i][0]:null]),f:v=>fmt(v,1)+' V'};d['pv'+(i+1)+'i']={n:'PV'+(i+1)+' A',c:PCOL[(i+4)%6],pts:s.map(x=>[x.t,x.pv&&x.pv[i]?x.pv[i][1]:null]),f:v=>fmt(v,2)+' A'};}
+  const g=gtiSeries(rec.date);if(g.length)d.sun={n:'Sunlight W/m²',c:'var(--ink-3)',pts:g.map(p=>[p[0],p[1]]),f:v=>fmt(v,0)+' W/m²',gap:3*3600000};
+  return d;}
+function renderCompare(rec){
+  const defs=cmpDefs(rec);chipRow($('cmpLegend'),defs,S.cmp,()=>renderCompare(rec));
+  const norm=$('cmpNorm').checked;const ser=S.cmp.filter(k=>defs[k]).map(k=>Object.assign({},defs[k],{norm}));
+  const st=sunTimes(rec.date);lineChart($('cmpChart'),{series:ser,x0:Math.min(st.rise-3600000,...rec.samples.map(s=>s.t)),x1:Math.max(st.set+3600000,...rec.samples.map(s=>s.t)),tight:!norm,yFmt:norm?()=>'':undefined,left:norm?8:40});
+}
+function renderDevice(){
+  const i=Number(S.devSel)||0;const d=S.devIds[i];if(!d){$('devBody').innerHTML='<p class="note">Sign in to load the inverter details.</p>';return;}
+  const c=DEVINFO[d.id];if(!c){$('devBody').innerHTML='<p class="note">No details yet.</p>';return;}
+  const cats={};c.fields.forEach(f=>{(cats[f.cat]=cats[f.cat]||[]).push(f);});
+  $('devBody').innerHTML=Object.entries(cats).map(([k,fs])=>`<details ${/basic|generation|electric/i.test(k)?'open':''} style="margin:4px 0"><summary class="lab" style="cursor:pointer;padding:4px 0">${esc(k||'Values')} (${fs.length})</summary><table class="tbl">${fs.map(f=>`<tr><td>${esc(f.key)}</td><td class="r">${esc(f.value)} ${esc(f.unit)}</td></tr>`).join('')}</table></details>`).join('')+`<p class="note">Read only. Protection settings are set by the installer for KSEB compliance and are not changed from this app. Updated ${hm(c.t)}.</p>`;
+  const dec=decode(c.fields);$('devNote').textContent=[dec.model,dec.rated?fW(dec.rated):''].filter(Boolean).join(' · ');
+}
+function renderSettings(){
+  const set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v??'';};
+  set('sPanelW',S.panelW);set('sPanels',S.panels);set('sTilt',S.tilt);set('sAz',S.az);set('sLat',S.lat);set('sLon',S.lon);set('sInstall',S.install);set('sLoad',S.load);
+  set('sTariff',S.tariff);set('sExpRate',S.expRate);set('sSelf',S.self);set('sCost',S.cost);set('sSubsidy',S.subsidy);set('sBillDay',S.billDay);
+  set('sEvery',S.every);set('sVwarn',S.vWarn);set('sGap',S.gap);set('sOff',S.off);
+  $('sBg').checked=!!S.bg;$('sNotify').checked=!!S.notify;$('sEvening').checked=!!S.evening;
+  $('themeSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.theme));
+  $('acctTxt').textContent=S.user?('Signed in as '+S.user):'Not signed in';
+  $('verNote').textContent='Version '+APP_VER;
+  if(!$('stationSel').options.length&&S.stationId)fillStations();
+  if(!$('devSel').options.length&&S.devIds.length)fillDevSel();
+  if($('cSettings').open)$('log').textContent=LOG.join('\n');
+}
+
+/* ================= alerts ================= */
+function addEvent(k,m,c,notifyIt){
+  const day=todayStr();if(EVENTS.some(e=>e.k===k&&e.day===day&&e.m===m))return;
+  EVENTS.push({t:Date.now(),day,k,m,c});saveEvents();
+  if(notifyIt&&S.notify&&NB&&NB.notify)NB.notify('TSUN Solar: '+k,m);
+}
+function runAlerts(){
+  const c=ST.cur;if(!c||!c.pv)return;const now=Date.now();const night=isNight(now);const pr=protLimits();const day=todayStr();
+  const si=statusInfo();
+  if(!night&&si.cls==='bad')addEvent('Fault',si.txt+(c.vac?' (grid '+fmt(c.vac,1)+' V)':''),'bad',true);
+  if(!night&&si.cls==='warn'&&/No new data/.test(si.txt))addEvent('Offline',si.txt,'warn',true);
+  if(c.vac!=null&&c.vac>=Number(S.vWarn))addEvent('High voltage',`Grid at ${fmt(c.vac,1)} V (trip at ${pr.ov1||264} V)`,c.vac>=(pr.ov1||264)-4?'bad':'warn',true);
+  if(c.pv.length>=2&&!night){const ps=c.pv.map(p=>p.p||0);const mx=Math.max(...ps);if(mx>80){const gap=(mx-Math.min(...ps))/mx*100;if(gap>Math.max(40,Number(S.gap)*2))addEvent('Panel mismatch',`PV${ps.indexOf(Math.min(...ps))+1} is ${fmt(gap,0)}% below the other panel right now`,'warn',false);}}
+  if(c.temp!=null&&c.temp>(pr.otemp||78)-8)addEvent('Hot inverter',`Temperature ${fmt(c.temp,1)} °C`,'warn',true);
+  getDay(day).then(rec=>tripWindows(rec).forEach(t=>{if(now-t.b<3*3600000)addEvent('Stopped in sunshine',`${hm(t.a)}–${hm(t.b)}${t.v?' grid '+fmt(t.v,1)+' V':''}`,'warn',true);}));
+  const st=sunTimes(day);
+  if(S.evening&&now>st.set&&now<st.set+3*3600000&&!EVENTS.some(e=>e.k==='Daily report'&&e.day===day)){const fc=forecastKwh(day);const txt=`${fmt(c.eday,2)} kWh today${fc>0.2?' ('+fmt(c.eday/fc*100,0)+'% of expected)':''}, saved ${rupee((c.eday||0)*blendRate())}`;addEvent('Daily report',txt,'info',true);
+    if(fc&&c.eday!=null&&c.eday<fc*0.6)addEvent('Low production',`Only ${fmt(c.eday/fc*100,0)}% of what the weather allowed. Check panels and status.`,'warn',true);}
+  if(NB&&NB.keepAlive)NB.keepAlive(!!S.bg);
+}
+function pushWidget(){if(!NB||!NB.widgetData)return;const c=ST.cur;if(!c)return;NB.widgetData(fW(c.pac),fmt(c.eday,2)+' kWh',statusInfo().txt+' · '+hm(Date.now()));}
+
+/* ================= play the day ================= */
+let playT=null;
+$('flowPlay').onclick=async()=>{
+  const rec=ST.dayRec;if(!rec||rec.samples.length<2){toast('Not enough readings for this day.');return;}
+  if(playT){clearInterval(playT);playT=null;$('flowPlay').textContent='Play the day';$('flowScrub').hidden=true;renderFlow(rec,ST.selDate===todayStr());return;}
+  $('flowPlay').textContent='Stop';$('flowScrub').hidden=false;let i=0;
+  playT=setInterval(()=>{if(i>=rec.samples.length){clearInterval(playT);playT=null;$('flowPlay').textContent='Play the day';return;}$('flowScrub').value=i;renderFlow(rec,false,i);i+=Math.max(1,Math.round(rec.samples.length/120));},90);
+};
+$('flowScrub').oninput=e=>{if(playT){clearInterval(playT);playT=null;$('flowPlay').textContent='Play the day';}renderFlow(ST.dayRec,false,Number(e.target.value));};
+
+/* ================= turbo live (websocket) ================= */
+async function turbo(){
+  if(ST.turbo){try{ST.turbo.close();}catch(e){}ST.turbo=null;$('turboBtn').textContent='Turbo live (2 min)';$('turboMsg').textContent='';return;}
+  try{await ensureToken();}catch(e){toast(e.message);return;}
+  const sid=S.stationId;const sub={subscribeIds:[`S_${sid}_fast`]};let ws;
+  try{ws=new WebSocket('wss://push.talent-monitoring.com/');}catch(e){toast('Turbo could not connect');return;}
+  ST.turbo=ws;$('turboBtn').textContent='Stop turbo';$('turboMsg').textContent='Connecting…';let hb=null,stat=null,n=0;const end=Date.now()+170000;
+  const route=`/station-s/station/${sid}/refresh`;
+  const stop=msg=>{clearInterval(hb);clearInterval(stat);try{ws.send(JSON.stringify({reqCode:'batch_unsubscribe',param:sub}));ws.close();}catch(e){}ST.turbo=null;$('turboBtn').textContent='Turbo live (2 min)';$('turboMsg').textContent=msg||'';log('Turbo: '+(msg||'ended'));};
+  ws.onopen=()=>ws.send(JSON.stringify({reqCode:'auth',param:{token:TOK.a}}));
+  ws.onerror=()=>stop('Turbo connection failed');
+  ws.onclose=()=>{if(ST.turbo===ws)stop('Turbo closed');};
+  ws.onmessage=async ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}
+    const code=m.requestCode;if(['auth','batch_subscribe','update_status'].includes(code)&&String(m.code)!=='200'){stop('Turbo refused ('+code+')');return;}
+    if(code==='auth'){const iv=Number(m.data&&m.data.heartBeatInterval)||5;hb=setInterval(()=>{try{ws.send(JSON.stringify({reqCode:'heart_beat',param:{}}));}catch(e){}if(Date.now()>end)stop('Turbo window ended');},Math.min(60,iv)*1000);
+      ws.send(JSON.stringify({reqCode:'update_status',param:{sessionId:m.data.sessionId,status:1}}));ws.send(JSON.stringify({reqCode:'batch_subscribe',param:sub}));}
+    else if(code==='batch_subscribe'){try{const s=await api('GET',route+'/status');if(s&&s.status==='NOT_START')await api('POST',route+'/publish',{});}catch(e){log('turbo start: '+e.message);}$('turboMsg').textContent='Waiting for readings…';
+      stat=setInterval(async()=>{try{const s=await api('GET',route+'/status');if(s&&s.status==='NOT_START'&&n>0)stop('Turbo window ended');}catch(e){}},8000);}
+    else if(m.bizCode==='station'){let d=m.data;if(typeof d==='string')try{d=JSON.parse(d);}catch(e){}(Array.isArray(d)?d:[d]).forEach(r=>{if(!r)return;const id=r.station_id||r.stationId||r.station_id_str;if(String(id)!==String(sid))return;const p=num(r.generationPower??r.generation_power);if(p!=null){n++;ST.cur.pac=p;ST.lastData=Date.now();$('turboMsg').textContent=`Live: ${fW(p)} (${n} readings)`;renderKpis(ST.dayRec,ST.dayPts,true);renderFlow(ST.dayRec,true);}});}
+  };
+}
+$('turboBtn').onclick=turbo;
+
+/* ================= share ================= */
+function summaryText(date){
+  const rec=ST.dayRec;const ds=dayStats(rec,ST.dayPts);const fc=forecastKwh(date);const c=ST.cur||{};const isToday=date===todayStr();
+  const d=parseYmd(date).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+  const pv=isToday&&c.pv?c.pv:((rec.samples[rec.samples.length-1]||{}).pv||[]).map(a=>({day:a[3]}));
+  const vs=rec.samples.map(s=>s.v).filter(v=>v>50);const trips=tripWindows(rec);
+  let t=`☀️ *${S.stationName||'TSUN Solar'}* – ${d}\n\n`;
+  t+=`⚡ Generated: *${fmt(ds.kwh,2)} kWh*${fc>0.2?` (${fmt(ds.kwh/fc*100,0)}% of the ${fmt(fc,1)} kWh the weather allowed)`:''}\n`;
+  if(ds.peak!=null)t+=`📈 Peak: ${fW(ds.peak)} at ${hm(ds.peakT)}\n`;
+  if(pv.length)t+=`🔆 Panels: ${pv.map((p,i)=>'PV'+(i+1)+' '+fmt(p.day,2)).join(' · ')} kWh\n`;
+  t+=`📐 Yield: ${fmt(ds.yieldk,2)} kWh/kWp\n`;
+  t+=`💰 Saved: ${rupee((ds.kwh||0)*blendRate())} · 🌳 CO₂ avoided ${fmt((ds.kwh||0)*0.72,1)} kg\n`;
+  if(vs.length)t+=`🔌 Grid: ${fmt(Math.min(...vs),0)}–${fmt(Math.max(...vs),0)} V${trips.length?` · ⚠️ ${trips.length} stop(s) in sunshine`:''}\n`;
+  if(isToday&&c.etot)t+=`🏁 Lifetime: ${fmt(c.etot,0)} kWh\n`;
+  const fN=forecastKwh(addDays(date,1));if(fN>0.2&&isToday)t+=`🔮 Tomorrow: about ${fmt(fN,1)} kWh\n`;
+  return t+`\n_TSUN MX microinverter · TSUN Solar app_`;
+}
+function openSheet(html){$('sheetBox').innerHTML=html;$('sheet').classList.add('open');}
+$('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').classList.remove('open');};
+$('btnShare').onclick=()=>{
+  const opts=JSON.parse(localStorage.getItem('ts_shareopt')||'{"kpi":1,"curve":1,"panels":1,"week":1,"grid":0}');
+  openSheet(`<h2 style="font-family:var(--f-disp);margin:0 0 6px">Share ${ST.selDate===todayStr()?'today':ST.selDate}</h2>
+   <div class="checks">${[['kpi','Summary tiles'],['curve','Power curve'],['panels','Panels'],['grid','Grid voltage'],['week','Last 7 days']].map(([k,l])=>`<label class="ck"><input type="checkbox" data-o="${k}" ${opts[k]?'checked':''}> ${l}</label>`).join('')}</div>
+   <div class="bar" style="margin-top:10px"><button class="btn primary" id="shImg">Share image</button><button class="btn" id="shWa">WhatsApp text</button><button class="btn" id="shTxt">Other app (text)</button><button class="btn" id="shClose">Close</button></div>
+   <pre class="log" style="margin-top:10px">${esc(summaryText(ST.selDate))}</pre>`);
+  const get=()=>{const o={};$('sheetBox').querySelectorAll('[data-o]').forEach(c=>o[c.dataset.o]=c.checked?1:0);localStorage.setItem('ts_shareopt',JSON.stringify(o));return o;};
+  $('shClose').onclick=()=>$('sheet').classList.remove('open');
+  $('shWa').onclick=()=>{const t=summaryText(ST.selDate);if(NB&&NB.shareText)NB.shareText(t,true);else window.open('https://wa.me/?text='+encodeURIComponent(t));};
+  $('shTxt').onclick=()=>{const t=summaryText(ST.selDate);if(NB&&NB.shareText)NB.shareText(t,false);else navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('Copied'));};
+  $('shImg').onclick=()=>{const png=drawShare(get());const t=summaryText(ST.selDate);if(NB&&NB.shareImage)NB.shareImage(png.split(',')[1],'tsun-'+ST.selDate+'.png',t);else{const a=document.createElement('a');a.href=png;a.download='tsun-'+ST.selDate+'.png';a.click();}};
+};
+function drawShare(o){
+  const cv=$('cv');const W=1080;const rec=ST.dayRec;const ds=dayStats(rec,ST.dayPts);const date=ST.selDate;
+  const secs=[];if(o.kpi)secs.push(['kpi',250]);if(o.curve)secs.push(['curve',420]);if(o.panels)secs.push(['panels',230]);if(o.grid)secs.push(['grid',330]);if(o.week)secs.push(['week',360]);
+  const H=200+secs.reduce((a,s)=>a+s[1]+30,0)+80;cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  const C={bg:css('--bg'),sf:css('--surface'),ink:css('--ink'),i3:css('--ink-3'),line:css('--line'),s1:css('--s1'),s3:css('--s3'),s4:css('--s4'),s5:css('--s5'),bad:css('--bad')};
+  x.fillStyle=C.bg;x.fillRect(0,0,W,H);
+  const F=(s,w='500',fam='Barlow')=>`${w} ${s}px ${fam},sans-serif`;
+  x.fillStyle=C.ink;x.font=F(58,'600','Barlow Condensed');x.fillText(S.stationName||'TSUN Solar',60,100);
+  x.fillStyle=C.i3;x.font=F(30);x.fillText(parseYmd(date).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),60,148);
+  let y=190;const card=(h)=>{x.fillStyle=C.sf;x.strokeStyle=C.line;x.lineWidth=2;x.beginPath();x.roundRect?x.roundRect(40,y,W-80,h,18):x.rect(40,y,W-80,h);x.fill();x.stroke();};
+  const pv=date===todayStr()&&ST.cur.pv?ST.cur.pv:((rec.samples[rec.samples.length-1]||{}).pv||[]).map(a=>({day:a[3],p:a[2]}));
+  const line=(pts,c,x0,x1,top,h,ymax,fill)=>{x.strokeStyle=c;x.lineWidth=4;x.beginPath();let first=true;pts.forEach(p=>{if(p[1]==null)return;const px=80+(p[0]-x0)/(x1-x0)*(W-160),py=top+h-(p[1]/ymax)*h;if(first){x.moveTo(px,py);first=false;}else x.lineTo(px,py);});x.stroke();
+    if(fill){x.lineTo(80+(pts[pts.length-1][0]-x0)/(x1-x0)*(W-160),top+h);x.lineTo(80+(pts[0][0]-x0)/(x1-x0)*(W-160),top+h);x.closePath();x.globalAlpha=.15;x.fillStyle=c;x.fill();x.globalAlpha=1;}};
+  for(const[k,h]of secs){card(h);
+    if(k==='kpi'){const items=[['Generated',fmt(ds.kwh,2)+' kWh'],['Peak',fW(ds.peak)],['Yield',fmt(ds.yieldk,2)+' kWh/kWp'],['Saved',rupee((ds.kwh||0)*blendRate())]];
+      items.forEach((it,i)=>{const cx=70+(i%2)*490,cy=y+60+Math.floor(i/2)*100;x.fillStyle=C.i3;x.font=F(26);x.fillText(it[0].toUpperCase(),cx,cy);x.fillStyle=C.ink;x.font=F(54,'500','IBM Plex Mono');x.fillText(it[1],cx,cy+56);});}
+    if(k==='curve'){const pts=ST.dayPts;const st=sunTimes(date);const x0=st.rise-1800000,x1=st.set+1800000;const ex=expectedPts(date).filter(p=>p[0]>=x0&&p[0]<=x1);const ym=niceMax(Math.max(10,...pts.map(p=>p[1]||0),...ex.map(p=>p[1])));
+      x.fillStyle=C.i3;x.font=F(26);x.fillText('POWER THROUGH THE DAY  (peak '+fW(ds.peak)+')',70,y+48);
+      x.setLineDash([10,8]);if(ex.length)line(ex,C.i3,x0,x1,y+80,h-130,ym);x.setLineDash([]);if(pts.length)line(pts,C.s3,x0,x1,y+80,h-130,ym,true);
+      x.fillStyle=C.i3;x.font=F(22,'400','IBM Plex Mono');for(let hh=6;hh<=18;hh+=3){const t=parseYmd(date).getTime()+hh*3600000;x.fillText(pad(hh),80+(t-x0)/(x1-x0)*(W-160)-12,y+h-18);}}
+    if(k==='panels'){x.fillStyle=C.i3;x.font=F(26);x.fillText('PANELS (kWh today)',70,y+48);const mx=Math.max(0.01,...pv.map(p=>p.day||0));
+      pv.forEach((p,i)=>{const by=y+80+i*(130/Math.max(1,pv.length));x.fillStyle=C.ink;x.font=F(30,'500','IBM Plex Mono');x.fillText('PV'+(i+1),70,by+28);x.fillStyle=[C.s4,C.s1,C.s5][i%3];x.fillRect(170,by+4,(W-420)*(p.day||0)/mx,32);x.fillStyle=C.ink;x.fillText(fmt(p.day,2),W-230,by+30);});}
+    if(k==='grid'){const pts=rec.samples.map(s=>[s.t,s.v]).filter(p=>p[1]>50);x.fillStyle=C.i3;x.font=F(26);x.fillText('GRID VOLTAGE',70,y+48);
+      if(pts.length){const st=sunTimes(date);const x0=Math.min(st.rise,pts[0][0]),x1=Math.max(st.set,pts[pts.length-1][0]);const mn=Math.min(...pts.map(p=>p[1]))-3,mx=Math.max(...pts.map(p=>p[1]))+3;line(pts.map(p=>[p[0],p[1]-mn]),C.s1,x0,x1,y+80,h-120,mx-mn);x.fillStyle=C.ink;x.font=F(26,'400','IBM Plex Mono');x.fillText(fmt(mn+3,0)+'–'+fmt(mx-3,0)+' V',W-330,y+48);}}
+    if(k==='week'){x.fillStyle=C.i3;x.font=F(26);x.fillText('LAST 7 DAYS (kWh)',70,y+48);const days=[...Array(7)].map((_,i)=>addDays(date,i-6));const v=days.map(dayKwh);const mx=niceMax(Math.max(0.1,...v.map(a=>a||0)));const bw=(W-160)/7;
+      days.forEach((d,i)=>{const val=v[i];const bh=(h-140)*(val||0)/mx;x.fillStyle=d===date?C.s5:C.s4;x.fillRect(80+i*bw+bw*.15,y+h-60-bh,bw*.7,bh);x.fillStyle=C.ink;x.font=F(22,'400','IBM Plex Mono');x.textAlign='center';x.fillText(val!=null?fmt(val,1):'–',80+i*bw+bw/2,y+h-68-bh);x.fillStyle=C.i3;x.fillText(parseYmd(d).toLocaleDateString('en-IN',{weekday:'short'}),80+i*bw+bw/2,y+h-24);x.textAlign='left';});}
+    y+=h+30;}
+  x.fillStyle=C.i3;x.font=F(24);x.fillText('TSUN microinverter · '+fmt(kWp(),2)+' kWp · TSUN Solar app',60,H-40);
+  return cv.toDataURL('image/png');
+}
+
+/* ================= tiles picker ================= */
+$('pickTiles').onclick=()=>{
+  const allF=((ST.invs[0]||{}).fields||[]);
+  openSheet(`<h2 style="font-family:var(--f-disp);margin:0 0 6px">Choose live tiles</h2><div class="checks">${Object.entries(TILE_DEFS).map(([k,d])=>`<label class="ck"><input type="checkbox" data-t="${k}" ${S.tiles.includes(k)?'checked':''}> ${d[0]}</label>`).join('')}</div>
+  ${allF.length?`<div class="lab" style="margin:10px 0 4px">Any inverter value</div><div class="checks">${allF.map(f=>{const k='f:'+(f.sn||f.key);return`<label class="ck"><input type="checkbox" data-t="${esc(k)}" ${S.tiles.includes(k)?'checked':''}> ${esc(f.key)} <span class="hint">(${esc(f.cat)})</span></label>`;}).join('')}</div>`:''}
+  <div class="bar" style="margin-top:10px"><button class="btn primary" id="tOk">Done</button></div>`);
+  $('tOk').onclick=()=>{const sel=[];$('sheetBox').querySelectorAll('[data-t]').forEach(c=>{if(c.checked)sel.push(c.dataset.t);});S.tiles=sel;saveS();$('sheet').classList.remove('open');renderLive(ST.selDate===todayStr());};
+};
+
+/* ================= date, events wiring ================= */
+function setDate(d){if(d>todayStr())d=todayStr();ST.selDate=d;if(playT){clearInterval(playT);playT=null;$('flowPlay').textContent='Play the day';$('flowScrub').hidden=true;}renderAll();
+  if(d!==todayStr())getDay(d).then(async rec=>{if(!rec.cloud||!rec.cloud.length){try{const s=await cloudCurve(d);if(s){rec.cloud=s.pts;await putDay(rec);if(ST.selDate===d)renderAll();}}catch(e){}}
+    if(!DAILY[d]&&S.stationId){try{const f=await TS.flow(S.stationId,d);const v=num(f.generationValue??f.generationToday);const todayV=DAILY[todayStr()]&&DAILY[todayStr()].kwh;if(v!=null&&v!==todayV){DAILY[d]={kwh:v,src:'cloud'};saveDaily();if(ST.selDate===d)renderAll();}}catch(e){}}});}
+$('dPrev').onclick=()=>setDate(addDays(ST.selDate,-1));
+$('dNext').onclick=()=>setDate(addDays(ST.selDate,1));
+$('dToday').onclick=()=>setDate(todayStr());
+$('dSel').onchange=e=>{if(e.target.value)setDate(e.target.value);};
+$('btnRefresh').onclick=()=>poll(true);
+$('inGo').onclick=doSignIn;$('inPass').onkeydown=e=>{if(e.key==='Enter')doSignIn();};
+$('btnOut').onclick=()=>{TOK=null;saveTok();S.pwHash='';S.keep=false;saveS();ST.cur={};showSignIn(true);renderAll();};
+$('stationSel').onchange=async e=>{const st=ST.stations.find(s=>String(s.id??s.stationId)===e.target.value);S.stationId=e.target.value;S.stationName=st?(st.name||st.stationName):'';S.devIds=[];S.histCand=null;saveS();await setupPlant(true).catch(er=>toast(er.message));poll(true);};
+$('devSel').onchange=e=>{S.devSel=Number(e.target.value);saveS();renderDevice();};
+$('histSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.hist=b.dataset.k;saveS();renderHist();};
+$('gridSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.gridK=b.dataset.k;saveS();renderGrid(ST.dayRec);};
+$('histFetch').onclick=fetchHistory;
+$('cmpNorm').onchange=()=>renderCompare(ST.dayRec);
+$('themeSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.theme=b.dataset.k;saveS();applyTheme();renderAll();};
+function applyTheme(){if(S.theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',S.theme);}
+const numKeys={sPanelW:'panelW',sPanels:'panels',sTilt:'tilt',sLat:'lat',sLon:'lon',sLoad:'load',sTariff:'tariff',sExpRate:'expRate',sSelf:'self',sCost:'cost',sSubsidy:'subsidy',sBillDay:'billDay',sVwarn:'vWarn',sGap:'gap',sOff:'off'};
+Object.entries(numKeys).forEach(([id,k])=>{$(id).onchange=e=>{const v=e.target.value;S[k]=v===''?'':Number(v);if(k==='lat'||k==='lon'){S.latSet=true;ST.wxAt=0;loadWeather();}if(k==='tilt')loadWeather();saveS();renderAll();};});
+$('sAz').onchange=e=>{S.az=Number(e.target.value);saveS();loadWeather();};
+$('sEvery').onchange=e=>{S.every=Number(e.target.value);saveS();schedule();};
+$('sInstall').onchange=e=>{S.install=e.target.value;saveS();};
+$('sBg').onchange=e=>{S.bg=e.target.checked;saveS();if(NB&&NB.keepAlive)NB.keepAlive(S.bg);if(S.bg&&NB&&NB.batteryExempt)NB.batteryExempt();};
+$('sNotify').onchange=e=>{S.notify=e.target.checked;saveS();};
+$('sEvening').onchange=e=>{S.evening=e.target.checked;saveS();};
+$('sGeo').onclick=()=>{if(!navigator.geolocation){toast('Location not available');return;}toast('Finding location…');navigator.geolocation.getCurrentPosition(p=>{S.lat=+p.coords.latitude.toFixed(4);S.lon=+p.coords.longitude.toFixed(4);S.latSet=true;saveS();ST.wxAt=0;loadWeather();renderSettings();toast('Location set');},e=>toast('Location refused: '+e.message),{timeout:15000});};
+$('mrAdd').onclick=()=>{const d=$('mrDate').value,i=Number($('mrImp').value),e=Number($('mrExp').value);if(!d||!$('mrImp').value||!$('mrExp').value){toast('Enter date, import and export');return;}S.readings=S.readings.filter(r=>r.d!==d);S.readings.push({d,i,e});saveS();$('mrImp').value='';$('mrExp').value='';renderMoney();};
+$('cSettings').addEventListener('toggle',()=>{if($('cSettings').open)$('log').textContent=LOG.join('\n');});
+$('logCopy').onclick=()=>{const t='TSUN Solar '+APP_VER+'\n'+LOG.join('\n');if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Log copied'));};
+$('logShare').onclick=()=>{const t='TSUN Solar '+APP_VER+'\n'+LOG.join('\n');if(NB&&NB.shareText)NB.shareText(t,false);};
+$('logClear').onclick=()=>{LOG.length=0;$('log').textContent='';};
+$('probeBtn').onclick=async()=>{toast('Testing history endpoints…');try{const s=await cloudCurve(addDays(todayStr(),-1),true);toast(s?'History found: '+s.pts.length+' points':'No history endpoint found. See the log.',4000);}catch(e){toast(e.message);}$('log').textContent=LOG.join('\n');};
+/* backup */
+function dl(name,text,mime){if(NB&&NB.shareFile){const b64=btoa(unescape(encodeURIComponent(text)));NB.shareFile(b64,name,mime);}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();}}
+$('bkOut').onclick=async()=>{const days=await IDB.all();const s=Object.assign({},S,{pwHash:''});dl('tsun-backup-'+todayStr()+'.json',JSON.stringify({app:'tsun-solar',v:APP_VER,settings:s,daily:DAILY,events:EVENTS,days}),'application/json');};
+$('bkIn').onclick=()=>$('bkPick').click();
+$('bkPick').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.app!=='tsun-solar')throw new Error('Not a TSUN Solar backup');const keep={user:S.user,pwHash:S.pwHash,keep:S.keep};S=Object.assign({},DEF,j.settings||{},keep);saveS();DAILY=Object.assign({},j.daily||{},DAILY);saveDaily();EVENTS=j.events||EVENTS;saveEvents();for(const d of j.days||[]){const cur=await getDay(d.date);if(!cur.samples.length||d.samples.length>cur.samples.length)await putDay(d);}toast('Backup restored');renderAll();}catch(er){toast(er.message);}e.target.value='';};
+$('csvOut').onclick=async()=>{const days=(await IDB.all()).sort((a,b)=>a.date<b.date?-1:1);let t='time,ac_w,energy_today_kwh,grid_v,freq_hz,temp_c,status,pv1_v,pv1_a,pv1_w,pv1_kwh,pv2_v,pv2_a,pv2_w,pv2_kwh\n';days.forEach(d=>d.samples.forEach(s=>{const d0=new Date(s.t);const p=(s.pv||[]);t+=[ymd(d0)+' '+hm(s.t),s.p,s.e,s.v,s.f,s.tc,'"'+(s.st||'')+'"',...[0,1].flatMap(i=>p[i]?p[i]:['','','',''])].join(',')+'\n';}));
+  t+='\ndate,kwh,source\n'+Object.keys(DAILY).sort().map(d=>d+','+DAILY[d].kwh+','+DAILY[d].src).join('\n');dl('tsun-data-'+todayStr()+'.csv',t,'text/csv');};
+/* collapse state of cards */
+document.querySelectorAll('details.card').forEach(d=>{const k='ts_open_'+d.id;const v=localStorage.getItem(k);if(v!=null)d.open=v==='1';d.addEventListener('toggle',()=>{localStorage.setItem(k,d.open?'1':'0');if(d.open)renderAll();});});
+window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(renderAll,200);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ST.lastPoll>4*60000)poll();});
+/* called by Android when the app comes back */
+window.__resume=()=>{if(Date.now()-ST.lastPoll>4*60000)poll();};
+
+/* ================= start ================= */
+(async function start(){
+  applyTheme();await IDB.open();
+  if(!S.latSet&&navigator.geolocation){/* ask once, quietly */}
+  if(S.stationName)$('plantName').textContent=S.stationName;
+  if(S.devIds.length)fillDevSel();
+  // show the last known reading immediately
+  const c0=S.devIds[0]&&DEVINFO[S.devIds[0].id];if(c0){ST.invs=S.devIds.filter(d=>DEVINFO[d.id]).map(d=>({dev:d,fields:DEVINFO[d.id].fields,dec:decode(DEVINFO[d.id].fields)}));ST.cur=combined()||{};ST.lastData=c0.t;}
+  await renderAll();
+  if(!TOK&&!(S.keep&&S.pwHash)){showSignIn(true);return;}
+  poll();
+  if(!ST.weather||Date.now()-ST.wxAt>3600000)loadWeather();
+})();
+</script>
+</body>
+</html>
