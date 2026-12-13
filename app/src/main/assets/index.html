@@ -286,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='1.7';
+const APP_VER='1.8';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -341,8 +341,8 @@ const mask=s=>String(s).replace(/("?(access_token|refresh_token|token|password|s
 /* ================= native / web HTTP ================= */
 let _seq=0;const _pend={};
 window.__nativeDone=(id,code,b64,err)=>{const p=_pend[id];delete _pend[id];if(!p)return;let txt='';if(b64){try{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);txt=new TextDecoder().decode(u);}catch(e){}}p({status:code,text:txt,error:err});};
-function http(method,url,headers,body){
-  if(NB&&NB.http){return new Promise(r=>{const id='q'+(++_seq);_pend[id]=r;NB.http(id,url,method,JSON.stringify(headers||{}),body||'');setTimeout(()=>{if(_pend[id]){delete _pend[id];r({status:0,text:'',error:'timeout'});}},70000);});}
+function http(method,url,headers,body,tmo){tmo=tmo||30000;
+  if(NB&&NB.http){return new Promise(r=>{const id='q'+(++_seq);_pend[id]=r;NB.http(id,url,method,JSON.stringify(headers||{}),body||'');setTimeout(()=>{if(_pend[id]){delete _pend[id];r({status:0,text:'',error:'no answer in '+Math.round(tmo/1000)+' s'});}},tmo);});}
   return fetch(url,{method,headers,body:body||undefined}).then(async r=>({status:r.status,text:await r.text()})).catch(e=>({status:0,text:'',error:String(e.message||e)+' (open this page inside the app: the browser blocks the TSUN cloud)'}));
 }
 
@@ -934,7 +934,8 @@ class GifEnc{
 async function apiRaw(method,path,json){
   await ensureToken();
   const h={'Authorization':'bearer '+TOK.a,'User-Agent':UA,'Accept':'application/json'};if(json!==undefined)h['Content-Type']='application/json';
-  const r=await http(method,API_BASE+path,h,json!==undefined?JSON.stringify(json):'');
+  const t0=Date.now();const r=await http(method,API_BASE+path,h,json!==undefined?JSON.stringify(json):'',25000);
+  if(r.error)log(method+' '+path.split('?')[0]+' → '+r.error+' ('+(Date.now()-t0)+' ms)');
   if(r.status===401)throw new AuthErr('Token rejected');
   let j=null;try{j=JSON.parse(r.text);}catch(e){}
   const msg=j&&(j.message||j.msg||j.error||j.errorMsg||j.errMsg||(j.param!=null||j.code!=null?('code '+j.code+' '+(typeof j.param==='object'?JSON.stringify(j.param):j.param)):''))||'';
@@ -1026,7 +1027,7 @@ async function discoverCurve(date){
 }
 async function monthTotals(y,m){
   const date=y+'-'+pad(m)+'-01';
-  if(S.monTpl){const u=tplUrl(S.monTpl,date);try{const r=await apiRaw(S.monTpl.m,u.p,u.b);return r.j?findDaily(r.j,y,m):null;}catch(e){if(e instanceof AuthErr)throw e;return null;}}
+  if(S.monTpl){const u=tplUrl(S.monTpl,date);try{const r=await apiRaw(S.monTpl.m,u.p,u.b);if(r.status!==200||!r.j)return null;return findDaily(r.j,y,m)||{};}catch(e){if(e instanceof AuthErr)throw e;return null;}}
   if(S.monTpl===false)return null;
   const sw=await loadSwagger();const st=staticMonthTemplates();const list=[st[0],...(sw?swaggerTemplates(sw,'month'):[]),...st.slice(1)];
   const hit=await tryTemplates(list,date,j=>{const f=findDaily(j,y,m);return f&&Object.keys(f).length?f:null;},'Monthly totals');
@@ -1164,11 +1165,18 @@ async function autoFetch(force){
     say('Loading today\'s curve…');const today=todayStr();
     try{const s=await cloudCurve(today,force);if(s){const rec=await getDay(today);rec.cloud=s.pts;await putDay(rec);sum.curve=s.pts.length;}}catch(e){if(e instanceof AuthErr)throw e;}
     // daily totals: monthly endpoint first, then day by day
-    const d=new Date();let got=0;
-    for(let k=0;k<12;k++){const y=new Date(d.getFullYear(),d.getMonth()-k,1);if(S.install&&ymd(new Date(y.getFullYear(),y.getMonth()+1,0))<S.install)break;
-      say(`Loading monthly history… ${y.toLocaleDateString('en-IN',{month:'short',year:'numeric'})}`);
-      const f=await monthTotals(y.getFullYear(),y.getMonth()+1);if(!f)break;
-      Object.entries(f).forEach(([dd,v])=>{const key=y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(+dd);if(key<today&&(!DAILY[key]||DAILY[key].src!=='live')){DAILY[key]={kwh:v,src:'cloud'};got++;sum.totals++;}});saveDaily();renderAll();}
+    const d=new Date();let got=0;const done=new Set(S.monthsDone||[]);const months=[];
+    for(let k=0;k<24;k++){const y=new Date(d.getFullYear(),d.getMonth()-k,1);const ym=y.getFullYear()+'-'+pad(y.getMonth()+1);if(S.install&&ymd(new Date(y.getFullYear(),y.getMonth()+1,0))<S.install)break;if(k>0&&done.has(ym))continue;months.push(y);}
+    let empty=0,seenData=false;
+    for(let i=0;i<months.length;i+=3){const batch=months.slice(i,i+3);
+      say(`Loading monthly history… ${Math.min(i+3,months.length)} of ${months.length} months (${batch[batch.length-1].toLocaleDateString('en-IN',{month:'short',year:'numeric'})})`);
+      const res=await Promise.all(batch.map(y=>monthTotals(y.getFullYear(),y.getMonth()+1).catch(e=>{if(e instanceof AuthErr)throw e;return null;})));
+      if(S.monTpl===false)break;
+      res.forEach((f,k)=>{const y=batch[k];const ym=y.getFullYear()+'-'+pad(y.getMonth()+1);const n=f?Object.values(f).filter(v=>v>0).length:0;
+        if(n){seenData=true;empty=0;Object.entries(f).forEach(([dd,v])=>{const key=ym+'-'+pad(+dd);if(key<today&&(!DAILY[key]||(DAILY[key].src!=='live'&&DAILY[key].src!=='tsun'))){DAILY[key]={kwh:v,src:'cloud'};got++;sum.totals++;}});
+          if(ym<today.slice(0,7))done.add(ym);}else if(f){empty++;}});
+      S.monthsDone=[...done];saveS();saveDaily();renderAll();
+      if(seenData&&empty>=3)break; /* months before the plant started */}
     if(!got)log('Daily totals: monthly history not available.');
     try{const r=await apiRaw('GET',`/station-s/station/statistic/energy-saved/${S.stationId}`);if(r.j&&r.j.emissionReductionCO2!=null){ST.saved=r.j;localStorage.setItem('ts_saved',JSON.stringify(r.j));}}catch(e){if(e instanceof AuthErr)throw e;}
     S.autoAt=Date.now();saveS();
