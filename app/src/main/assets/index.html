@@ -286,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='1.8';
+const APP_VER='1.9';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -738,7 +738,7 @@ function renderHist(){
   $('histSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
   let labels,vals,keys,exp;const t=todayStr();
   if(k==='y'){const d=parseYmd(t);keys=[...Array(12)].map((_,i)=>{const m=new Date(d.getFullYear(),d.getMonth()-11+i,1);return m.getFullYear()+'-'+pad(m.getMonth()+1);});
-    labels=keys.map(m=>'JFMAMJJASOND'[Number(m.slice(5))-1]);vals=keys.map(m=>{let s=0,n=0;Object.entries(DAILY).forEach(([dd,v])=>{if(dd.startsWith(m)&&v.kwh!=null){s+=v.kwh;n++;}});return n?s:null;});}
+    labels=keys.map(m=>'JFMAMJJASOND'[Number(m.slice(5))-1]);vals=keys.map(m=>{if(S.monthTot&&S.monthTot[m]!=null&&m<todayStr().slice(0,7))return S.monthTot[m];let s=0,n=0;Object.entries(DAILY).forEach(([dd,v])=>{if(dd.startsWith(m)&&v.kwh!=null){s+=v.kwh;n++;}});return n?s:null;});}
   else{const n=Number(k);keys=[...Array(n)].map((_,i)=>addDays(t,i-n+1));labels=keys.map(x=>n===7?parseYmd(x).toLocaleDateString('en-IN',{weekday:'short'}).slice(0,2):String(parseYmd(x).getDate()));vals=keys.map(dayKwh);exp=keys.map(forecastKwh);}
   const el=$('hist');const W=el.clientWidth||340,H=180,L=30,R=4,T=16,B=22;const n=vals.length;
   if(vals.every(v=>v==null)){el.innerHTML='<div class="empty">No days yet. Press "Fetch missing days".</div>';$('histStats').innerHTML='';return;}
@@ -1127,6 +1127,13 @@ $('geoGo').onclick=async()=>{const q=$('geoQ').value.trim();if(q.length<2)return
 $('geoQ').onkeydown=e=>{if(e.key==='Enter')$('geoGo').click();};
 
 /* ---------- fetch everything available after sign-in ---------- */
+async function yearMonths(yy){
+  try{const r=await apiRaw('GET',`/station-s/station/statistic/history/year/${S.stationId}?year=${yy}`);if(r.status!==200||!r.j)return null;
+    let L=null;const walk=(o,dp)=>{if(L||!o||dp>4)return;if(Array.isArray(o)){if(o.length&&o[0]&&typeof o[0]==='object'&&('acceptMonth' in o[0]||'month' in o[0])&&'generationValue' in o[0])L=o;else o.forEach(x=>walk(x,dp+1));return;}if(typeof o==='object')Object.values(o).forEach(v=>walk(v,dp+1));};walk(r.j,0);
+    const out={};(L||[]).forEach(x=>{let m=null;const a=String(x.acceptMonth||'');if(/^\d{6}$/.test(a)&&+a.slice(0,4)===yy)m=+a.slice(4,6);else if(x.month&&(!x.year||+x.year===yy))m=+x.month;const v=num(x.generationValue);if(m&&v!=null)out[m]=v;});
+    if(!L){const tot=num(r.j.stationStatisticYearDto&&r.j.stationStatisticYearDto.generationValue);if(tot===0)return{};if(tot==null)return null;log('Year '+yy+': total '+tot+' kWh but no month list; keys '+Object.keys(r.j).join(','));return null;}
+    log('Year '+yy+': '+Object.values(out).filter(v=>v>0).length+' months with data');return out;}
+  catch(e){if(e instanceof AuthErr)throw e;return null;}}
 function findDaily(j,y,m){
   const L=j&&j.stationStatisticDayDtoList;
   if(Array.isArray(L)){const out={};L.forEach(r=>{let dd=null;const a=String(r.acceptDay||'');if(/^\d{8}$/.test(a)&&+a.slice(0,4)===y&&+a.slice(4,6)===m)dd=+a.slice(6,8);
@@ -1165,18 +1172,26 @@ async function autoFetch(force){
     say('Loading today\'s curve…');const today=todayStr();
     try{const s=await cloudCurve(today,force);if(s){const rec=await getDay(today);rec.cloud=s.pts;await putDay(rec);sum.curve=s.pts.length;}}catch(e){if(e instanceof AuthErr)throw e;}
     // daily totals: monthly endpoint first, then day by day
-    const d=new Date();let got=0;const done=new Set(S.monthsDone||[]);const months=[];
-    for(let k=0;k<24;k++){const y=new Date(d.getFullYear(),d.getMonth()-k,1);const ym=y.getFullYear()+'-'+pad(y.getMonth()+1);if(S.install&&ymd(new Date(y.getFullYear(),y.getMonth()+1,0))<S.install)break;if(k>0&&done.has(ym))continue;months.push(y);}
+    const d=new Date();let got=0;const done=new Set(S.monthsDone||[]);
+    /* 1. one call per year tells which months produced anything */
+    say('Checking which months have data…');const life=num((ST.station||{}).generationTotal)||ST.cur.etot||null;let yearSum=0;const withData=[];let yearsOk=false;
+    for(let yy=d.getFullYear();yy>=d.getFullYear()-5;yy--){const ym=await yearMonths(yy);if(!ym)break;yearsOk=true;
+      Object.entries(ym).forEach(([mm,v])=>{if(v>0){withData.push(new Date(yy,+mm-1,1));S.monthTot=S.monthTot||{};S.monthTot[yy+'-'+pad(+mm)]=v;}});
+      const tot=Object.values(ym).reduce((x,v)=>x+(v||0),0);yearSum+=tot;if(tot===0||(life&&yearSum>=life*0.995))break;}
+    /* 2. only those months are loaded (or the last 13 months if the year call is not available) */
+    let months=yearsOk?withData:[...Array(13)].map((_,k)=>new Date(d.getFullYear(),d.getMonth()-k,1));
+    months=months.filter(y=>{const ym=y.getFullYear()+'-'+pad(y.getMonth()+1);return !(done.has(ym)&&ym<today.slice(0,7));}).sort((a,b)=>b-a);
     let empty=0,seenData=false;
     for(let i=0;i<months.length;i+=3){const batch=months.slice(i,i+3);
-      say(`Loading monthly history… ${Math.min(i+3,months.length)} of ${months.length} months (${batch[batch.length-1].toLocaleDateString('en-IN',{month:'short',year:'numeric'})})`);
+      say(`Loading daily history… ${Math.min(i+3,months.length)} of ${months.length} months`);
       const res=await Promise.all(batch.map(y=>monthTotals(y.getFullYear(),y.getMonth()+1).catch(e=>{if(e instanceof AuthErr)throw e;return null;})));
       if(S.monTpl===false)break;
       res.forEach((f,k)=>{const y=batch[k];const ym=y.getFullYear()+'-'+pad(y.getMonth()+1);const n=f?Object.values(f).filter(v=>v>0).length:0;
         if(n){seenData=true;empty=0;Object.entries(f).forEach(([dd,v])=>{const key=ym+'-'+pad(+dd);if(key<today&&(!DAILY[key]||(DAILY[key].src!=='live'&&DAILY[key].src!=='tsun'))){DAILY[key]={kwh:v,src:'cloud'};got++;sum.totals++;}});
-          if(ym<today.slice(0,7))done.add(ym);}else if(f){empty++;}});
+          if(ym<today.slice(0,7))done.add(ym);}else if(f){empty++;if(yearsOk&&ym<today.slice(0,7))done.add(ym);}});
       S.monthsDone=[...done];saveS();saveDaily();renderAll();
-      if(seenData&&empty>=3)break; /* months before the plant started */}
+      if(!yearsOk&&seenData&&empty>=2)break;
+      if(res.every(f=>f==null)&&i>0)break; /* TSUN is not answering: try again next time */}
     if(!got)log('Daily totals: monthly history not available.');
     try{const r=await apiRaw('GET',`/station-s/station/statistic/energy-saved/${S.stationId}`);if(r.j&&r.j.emissionReductionCO2!=null){ST.saved=r.j;localStorage.setItem('ts_saved',JSON.stringify(r.j));}}catch(e){if(e instanceof AuthErr)throw e;}
     S.autoAt=Date.now();saveS();
