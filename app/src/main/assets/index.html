@@ -17,6 +17,20 @@
 :root[data-theme="light"]{--bg:#f3f4fb;--bg2:#e9ebf7;--card:#ffffff;--card2:#f1f2fb;--ink:#151833;--ink-2:#40456e;--ink-3:#7a7fa3;--line:#dde0f0;--grid:#eceef8;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+.sp{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;border:1px solid var(--line)}
+.sp.good{color:var(--good);border-color:rgba(46,229,157,.4)}.sp.warn{color:var(--warn);border-color:rgba(255,194,51,.4)}.sp.bad{color:var(--bad);border-color:rgba(255,90,110,.45)}
+.alm{display:block;width:100%;text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--line);border-left:4px solid var(--info);border-radius:12px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
+.alm.lv1{border-left-color:var(--warn)}.alm.lv2{border-left-color:var(--bad)}
+.alm .r1{display:flex;align-items:center;gap:8px}.alm .r1 b{flex:1;font-size:14px}.alm .r2{color:var(--ink-3);font-size:12.5px;font-family:var(--f-mono)}
+.lvp{font-size:11px;font-weight:700;border-radius:6px;padding:1px 7px;color:#0d1020}.lvp.info{background:var(--info)}.lvp.warn{background:var(--warn)}.lvp.bad{background:var(--bad)}
+.stp{font-size:11.5px;font-weight:600;border-radius:999px;padding:1px 8px}.stp.ing{color:var(--bad);background:rgba(255,90,110,.12)}.stp.res{color:var(--good);background:rgba(46,229,157,.1)}
+.gts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
+.gt{border-radius:14px;padding:9px 11px;background:var(--card2);border:1px solid var(--line);display:flex;flex-direction:column}
+.gt small{color:var(--ink-3);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}.gt b{font-family:var(--f-disp);font-size:22px}.gt span{color:var(--ink-3);font-size:11.5px;font-family:var(--f-mono)}
+.gt.good b{color:var(--good)}.gt.warn b{color:var(--warn)}.gt.bad b{color:var(--bad)}
+.cmp{display:grid;gap:5px 10px;font-size:12.5px;margin-top:6px;align-items:center}.cmp span{color:var(--ink-3)}.cmp b{font-family:var(--f-mono);font-weight:500;word-break:break-all}.cmp .hd{font-family:var(--f-disp);color:var(--sun1)}
+.pbar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px}.pbar span{width:46px;color:var(--ink-3)}.pbar i{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--sun1),var(--sun2));display:block}.pbar b{font-family:var(--f-mono);font-weight:500}
+#cAll hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,rgba(255,150,40,.16),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(90,90,255,.14),transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.4;padding:0 12px 40px}
 .wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 button,select,input,textarea{font:inherit;color:inherit}
@@ -195,6 +209,17 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
   <div class="gauges"><div class="gauge" id="vGauge"></div><div class="mini" id="gridMini"></div></div>
 </div>
 
+<div class="card" id="goCard">
+  <h2>Grid voltage and outages <span class="hint" id="goNote"></span></h2>
+  <div class="seg" id="goSeg"><button data-d="1">Day</button><button data-d="7">7 days</button><button data-d="30">30 days</button><button data-d="90">90 days</button></div>
+  <div class="gts" id="goTiles"></div>
+  <div id="goChart"></div><div class="hint" id="goCap"></div>
+  <div class="chips" id="goKinds" style="margin-top:8px"></div>
+  <button class="btn sm" id="goLoad" hidden></button><div class="hint" id="goMsg"></div>
+  <details class="set" open style="margin-top:6px"><summary class="lab">Outage list ▾</summary><div id="goList" style="margin-top:8px"></div></details>
+  <div class="bar" style="margin-top:8px"><button class="btn sm" id="goShare">Share grid report</button><button class="btn sm" id="goCsv">Outages CSV</button></div>
+</div>
+
 <div class="card">
   <h2>Production today <span class="hint" id="curveNote"></span></h2>
   <div class="chips" id="curveChips"></div>
@@ -222,8 +247,18 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
   <div class="wx" id="wx"></div>
 </div>
 
+<div class="card" id="almCard">
+  <h2>Alarms <span class="hint">from TSUN</span> <span id="almBadge"></span></h2>
+  <div class="bar" id="almState" style="margin-bottom:8px"></div>
+  <div class="seg" id="almTabs"></div>
+  <div class="chips" id="almLv"></div>
+  <div class="hint" id="almSum" style="margin-bottom:6px"></div>
+  <div id="almList"></div>
+  <div class="bar" style="margin-top:8px"><button class="btn sm" id="almRefresh">Refresh</button><button class="btn sm" id="almShareBtn">Share alarms</button><select class="fld" id="almDays" style="min-height:30px;padding:2px 8px"><option value="30">30 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">1 year</option></select></div>
+</div>
+
 <div class="card">
-  <h2>Alarms and issues <span id="alBadge"></span></h2>
+  <h2>Health check <span id="alBadge"></span></h2>
   <div id="alarms"></div>
   <details class="set" style="margin-top:6px"><summary class="hint">Event history &#9662;</summary><div id="events" style="margin-top:8px"></div></details>
 </div>
@@ -231,6 +266,13 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <details class="card set" id="cDev">
   <summary><h2 style="margin:0">Inverter and plant <span class="hint" id="devNote"></span></h2></summary>
   <div class="dv" id="devInfo" style="margin-top:10px"></div>
+</details>
+
+<details class="card set" id="cAll">
+  <summary><h2 style="margin:0">Everything from TSUN <span class="hint">all values, all inverters</span></h2></summary>
+  <div class="chips" id="allSeg" style="margin-top:10px"></div>
+  <div id="allBody"></div>
+  <div class="bar" style="margin-top:8px"><button class="btn sm" id="allShare">Share as text</button></div>
 </details>
 
 <details class="card set" id="cSettings">
@@ -288,7 +330,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='2.6';
+const APP_VER='3.0';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -508,8 +550,10 @@ async function poll(manual){
       catch(e){if(e instanceof AuthErr)throw e;log('device '+d.id+': '+e.message);const c=DEVINFO[d.id];if(c)ST.invs.push({dev:d,fields:c.fields,dec:decode(c.fields),stale:true});}
     }
     saveDev();
-    if(S.devIds[0]&&(!ST.signalAt||Date.now()-ST.signalAt>30*60000)){try{const c=await TS.comm(S.devIds[0].id);const sig=c.map(x=>num(x.signalIntensity)).find(v=>v!=null);ST.signal=sig??null;ST.signalAt=Date.now();}catch(e){if(e instanceof AuthErr)throw e;}}
+    if(S.devIds[0]&&(!ST.signalAt||Date.now()-ST.signalAt>30*60000)){try{const c=await TS.comm(S.devIds[0].id);ST.comm=c;const sig=c.map(x=>num(x.signalIntensity)).find(v=>v!=null);ST.signal=sig??null;ST.signalAt=Date.now();}catch(e){if(e instanceof AuthErr)throw e;}}
     await record(today);
+    if(!fetching&&ST.goAuto!==today&&S.devIds.length){ST.goAuto=today;loadGridDays(7).then(n=>{if(n)renderGO();}).catch(()=>{});}
+    if(!ST.almAt||Date.now()-ST.almAt>15*60000){ST.almAt=Date.now();fetchAlarms().then(r=>{if(r)renderV3();}).catch(e=>log('alarms: '+e.message));}
     if(!ST.devHistAt||Date.now()-ST.devHistAt>15*60000){ST.devHistAt=Date.now();loadDevHist(today,true).then(()=>{if(ST.selDate===today)renderAll();}).catch(()=>{});}
     if(!ST.stAt||Date.now()-ST.stAt>15*60000){ST.stAt=Date.now();try{const L=await TS.stations();const st=L.find(x=>String(x.id??x.stationId)===String(S.stationId));if(st){ST.station=st;ST.stations=L;}}catch(e){if(e instanceof AuthErr)throw e;}}
     if(S.histTpl&&(!ST.curveAt||Date.now()-ST.curveAt>15*60000)){ST.curveAt=Date.now();try{const cs=await cloudCurve(today);if(cs){const rec=await getDay(today);rec.cloud=cs.pts;await putDay(rec);}}catch(e){if(e instanceof AuthErr)throw e;}}
@@ -655,7 +699,7 @@ async function renderAll(){
   const date=ST.selDate;$('dSel').value=date;$('dNext').disabled=date===todayStr();
   const {rec,pts}=await dayData(date);ST.dayRec=rec;ST.dayPts=pts;
   const r=viewReading(rec,PLAY);
-  renderHero(rec,pts,r);renderFlow(r,rec);renderPanels(r,rec);renderGrid(r,rec);renderCurve(rec,pts);renderHist();renderYield();renderWeather();renderAlarms(rec);renderDevice();renderSettings();
+  renderHero(rec,pts,r);renderFlow(r,rec);renderPanels(r,rec);renderGrid(r,rec);renderCurve(rec,pts);renderHist();renderYield();renderWeather();renderAlarms(rec);renderDevice();renderSettings();renderV3();
   const dt=date===todayStr()?(ST.dataTime||ST.lastData):r.t;$('stampTop').textContent=dt?'Data '+stampOf(dt)+(date===todayStr()?' ('+dataAge(dt)+')':''):'';
 }
 /* ---------- hero ring ---------- */
@@ -791,7 +835,7 @@ function renderAlarms(rec){
   const l=issues(rec);const n=l.filter(x=>x.c==='bad'||x.c==='warn').length;
   $('alarms').innerHTML=l.map(x=>`<div class="al ${x.c}"><span class="ic">${x.c==='good'?'✓':x.c==='info'?'i':'!'}</span><span>${esc(x.t)}${x.s?`<small>${esc(x.s)}</small>`:''}</span></div>`).join('');
   $('alBadge').innerHTML=n?`<span class="badge">${n}</span>`:'<span class="badge ok">✓</span>';
-  const ca=(ST.cloudAlerts||[]).slice(0,20);const caH=ca.length?'<div class="lab" style="margin:4px 0">From the TSUN cloud</div>'+ca.map(a=>`<div class="al ${a.open?a.c:'info'}"><span class="ic">${a.open?'!':'✓'}</span><span>${esc(a.m)}<small>${a.t?new Date(a.t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}${a.dev?' · '+esc(a.dev):''}${a.open?'':' · cleared'}</small></span></div>`).join('')+'<div class="lab" style="margin:8px 0 4px">Seen by this app</div>':'';
+  const ca=[];const caH=ca.length?'<div class="lab" style="margin:4px 0">From the TSUN cloud</div>'+ca.map(a=>`<div class="al ${a.open?a.c:'info'}"><span class="ic">${a.open?'!':'✓'}</span><span>${esc(a.m)}<small>${a.t?new Date(a.t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}${a.dev?' · '+esc(a.dev):''}${a.open?'':' · cleared'}</small></span></div>`).join('')+'<div class="lab" style="margin:8px 0 4px">Seen by this app</div>':'';
   const ev=[...EVENTS].reverse().slice(0,40);
   $('events').innerHTML=caH+(ev.length?ev.map(e=>`<div class="al ${e.c}"><span class="ic">${e.c==='info'?'i':'!'}</span><span>${esc(e.k)}: ${esc(e.m)}<small>${new Date(e.t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></span></div>`).join(''):'<p class="note">No events yet.</p>');
 }
@@ -844,7 +888,9 @@ $('btnShare').onclick=()=>{
   <button class="shbtn" id="shWa"><span class="ic" style="background:linear-gradient(135deg,#25d366,#128c7e)">💬</span><span><b>WhatsApp text</b><small>Report as a message</small></span></button>
   <button class="shbtn" id="shYest"><span class="ic" style="background:linear-gradient(135deg,#22d3a6,#1166cc)">📅</span><span><b>Yesterday's report</b><small>WhatsApp text for yesterday</small></span></button>
   <button class="shbtn" id="shOther"><span class="ic" style="background:var(--card2)">↗️</span><span><b>Other apps</b><small>Share the text anywhere</small></span></button>
+  <button class="shbtn" id="shMore"><span class="ic" style="background:linear-gradient(135deg,#f857a6,#7b5cff)">📊</span><span><b>More reports</b><small>Alarms, grid and outages, month, year, PDF, CSV</small></span></button>
   <div class="hint" id="shMsg"></div>`);
+  $('shMore').onclick=()=>moreShare();
   $('sheetBox').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{o[b.dataset.o]=o[b.dataset.o]?0:1;b.setAttribute('aria-pressed',!!o[b.dataset.o]);localStorage.setItem('ts_shareopt',JSON.stringify(o));});
   const txt=()=>reportText(ST.selDate,ST.dayRec,ST.dayPts);
   $('shWa').onclick=()=>shareText(txt(),true);
@@ -1056,7 +1102,7 @@ async function monthTotals(y,m){useKnown();
   if(hit){S.monTpl=hit.t;saveS();return hit.res;}
   S.monTpl=false;saveS();log('No monthly-history address worked.');return null;
 }
-async function cloudAlerts(){useKnown();
+async function cloudAlerts(){try{const r=await fetchAlarms();if(r)return ST.cloudAlerts;}catch(e){if(e instanceof AuthErr)throw e;}useKnown();
   if(S.alTpl===false)return null;
   const date=todayStr();let list=S.alTpl?[S.alTpl]:null;
   if(!list){const sw=await loadSwagger();const fromDef=alertBodyFromSchema(sw);const B=(b)=>({m:'POST',p:'/station-s/station/alert/list',q:{page:'1',size:'50','order.direction':'DESC','order.property':'alertTime'},b});
@@ -1083,7 +1129,7 @@ function alertBodyFromSchema(sw){
 }
 /* send everything needed to check the connection, with the password and tokens removed */
 async function diagnostics(){
-  toast('Collecting diagnostics…',4000);const out={app:APP_VER,when:new Date().toString(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,templates:{day:S.histTpl,month:S.monTpl,alarm:S.alTpl},calls:[]};
+  toast('Collecting diagnostics…',4000);const out={app:APP_VER,alarmRaw:ST.almRaw||null,alarmDetailRaw:ST.almDetRaw||null,when:new Date().toString(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,templates:{day:S.histTpl,month:S.monTpl,alarm:S.alTpl},calls:[]};
   const grab=async(label,m,p,b)=>{try{const r=await apiRaw(m,p,b);out.calls.push({label,m,p,status:r.status,body:mask(r.text).slice(0,6000)});}catch(e){out.calls.push({label,p,error:e.message});}};
   if(S.stationId){const y=addDays(todayStr(),-1),d=parseYmd(todayStr()),dy=parseYmd(y);
     await grab('stations','POST','/station-s/station/query/list?page=1&size=20',{region:{nationId:null,level1:null,level2:null,level3:null,level4:null,level5:null},returnTag:true,powerTypeList:null});
@@ -1418,6 +1464,367 @@ $('csvOut').onclick=async()=>{const days=(await IDB.all()).sort((a,b)=>a.date<b.
 window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(renderAll,200);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ST.lastPoll>4*60000)poll();});
 window.__resume=()=>{if(Date.now()-ST.lastPoll>4*60000)poll();};
+/* ================= v3.0: alarms the TSUN way, grid voltage and outages, everything from TSUN, more sharing ================= */
+const LVN=['Notice','Warning','Fault'],LVC=['info','warn','bad'];
+let ALM=[];try{ALM=JSON.parse(localStorage.getItem('ts_alarms')||'[]');}catch(e){}
+let ALSEEN={};try{ALSEEN=JSON.parse(localStorage.getItem('ts_alseen')||'{}');}catch(e){}
+ST.almTab='all';ST.almLv=-1;ST.almN=15;ST.goDays=Number(localStorage.getItem('ts_godays')||7);ST.allTab='cmp';
+const fT=t=>t?new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}):'--';
+const fDur=m=>m==null?'--':m<1?'<1 min':m<60?Math.round(m)+' min':m<1440?Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0')+' min':fmt(m/1440,1)+' days';
+const invNo=sn=>{const i=S.devIds.findIndex(d=>d.sn&&sn&&String(d.sn)===String(sn));return i>=0?i+1:null;};
+const devTypeName=t=>({15:'Microinverter',18:'Datalogger',16:'PV input'})[Number(t)]||'Device';
+function scalars(o){const r={};if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if(v!=null&&v!==''&&typeof v!=='object')r[k]=v;return r;}
+
+/* ---------- alarm list: the same call and fields as TSUN Smart ---------- */
+function normAlarm(x){
+  const lv=Number(x.level??x.alertLevel??x.alarmLevel);const st=String(x.status??x.alertStatus??x.alarmStatus??'');
+  const open=st==='1'?true:st==='0'?false:/ing|occur/i.test(st);
+  const a=parseTime(x.alertTime??x.startTime??x.alarmTime??x.alertStartTime);const b=parseTime(x.endTime??x.recoverTime??x.alertEndTime??x.restoreTime);
+  return{id:String(x.id??x.alertId??((x.alertName||'')+'|'+a+'|'+(x.deviceSn||''))),name:String(x.alertName||x.name||x.alertContent||x.alertMessage||'Alarm'),
+    lvl:isFinite(lv)&&lv>=0&&lv<=2?lv:1,open,a,b:open?null:b,sn:String(x.deviceSn||x.sn||''),dt:x.deviceType,devId:x.deviceId,code:x.alertCode,raw:scalars(x)};
+}
+async function fetchAlarms(days){
+  if(!S.stationId)return null;days=days||Number(S.almDays)||90;const end=todayStr(),start=addDays(end,-days);const out=[];let total=null,ok=false;
+  for(let page=1;page<=8;page++){
+    const r=await apiRaw('POST',`/station-s/station/alert/list?page=${page}&size=50&order.direction=DESC&order.property=alertTime`,{endDay:end,language:'en',plantIdList:[S.stationId],startDay:start,systemIdList:[S.stationId]});
+    if(r.status!==200||!r.j){log('Alarms page '+page+': HTTP '+r.status+' '+(r.msg||''));break;}
+    ok=true;if(page===1)ST.almRaw=r.text.slice(0,5000);
+    const j=r.j;const d=j.data!==undefined?j.data:j;const list=Array.isArray(d)?d:((d&&(d.records||d.list||d.data))||[]);
+    total=Number(j.total??(d&&d.total))||null;list.forEach(x=>{if(x&&typeof x==='object')out.push(normAlarm(x));});
+    if(list.length<50||(total&&out.length>=total))break;
+  }
+  if(!ok)return null;
+  const seen=new Set();ALM=out.filter(a=>!seen.has(a.id)&&seen.add(a.id)).sort((x,y)=>(y.a||0)-(x.a||0));ST.almAt=Date.now();
+  try{localStorage.setItem('ts_alarms',JSON.stringify(ALM));}catch(e){try{localStorage.setItem('ts_alarms',JSON.stringify(ALM.map(a=>Object.assign({},a,{raw:{}}))));}catch(e2){}}
+  ST.cloudAlerts=ALM.slice(0,40).map(a=>({t:a.a,m:a.name,dev:a.sn,c:LVC[a.lvl],open:a.open}));try{localStorage.setItem('ts_calerts',JSON.stringify(ST.cloudAlerts));}catch(e){}
+  const first=!Object.keys(ALSEEN).length;
+  ALM.forEach(a=>{if(ALSEEN[a.id])return;ALSEEN[a.id]=1;if(!first&&a.open&&S.notify&&NB&&NB.notify){const n=invNo(a.sn);NB.notify('TSUN alarm: '+a.name,LVN[a.lvl]+(n?' · Inverter '+n:'')+' · '+fT(a.a));}});
+  const ks=Object.keys(ALSEEN);if(ks.length>800)ks.slice(0,ks.length-800).forEach(k=>delete ALSEEN[k]);try{localStorage.setItem('ts_alseen',JSON.stringify(ALSEEN));}catch(e){}
+  log('Alarms: '+ALM.length+' in '+days+' days, '+ALM.filter(a=>a.open).length+' alerting');
+  return ALM;
+}
+async function alarmDetail(a){
+  if(!/^\d+$/.test(a.id))return null;const q=`id=${encodeURIComponent(a.id)}&language=en`;
+  for(const[m,p,b]of[['GET','/station-s/station/alert/detail?'+q],['POST','/station-s/station/alert/detail?'+q,{}],['POST','/station-s/station/alert/detail',{id:a.id,language:'en'}]]){
+    try{const r=await apiRaw(m,p,b);if(r.status===200&&r.j&&typeof r.j==='object'){ST.almDetRaw=r.text.slice(0,3000);return r.j.data&&typeof r.j.data==='object'?r.j.data:r.j;}}catch(e){if(e instanceof AuthErr)throw e;}
+  }
+  return null;
+}
+/* plain-language help, used when TSUN gives no cause or suggestion */
+const ALM_HELP=[
+ [/freq/i,'The grid frequency went outside the allowed range. This comes from the KSEB supply side.','Nothing to do if it clears by itself. If it repeats every day, tell KSEB.'],
+ [/(grid|ac|mains|utility|line).{0,14}(over|high).?volt|over.?volt.{0,14}(grid|ac|mains)|ovp|^(?!.*(pv|dc|bus|input|string)).*(over|high).?volt/i,'Grid voltage went above the inverter limit, so it stopped exporting for safety. This is common at midday on lines with many solar plants or a far-away transformer.','Note the times and voltages (the Grid card keeps them). Ask KSEB to check the transformer tap and the line. The inverter restarts by itself when voltage is normal.'],
+ [/(grid|ac|mains|utility|line).{0,14}(under|low).?volt|under.?volt.{0,14}(grid|ac|mains)|uvp|^(?!.*(pv|dc|bus|input|string)).*(under|low).?volt/i,'Grid voltage dropped below the inverter limit (heavy load or a weak line).','If it repeats, ask KSEB to check the supply voltage at your meter.'],
+ [/grid|mains|utility|island|ac.?(loss|lost|fail|abnormal|disconn)|no.?ac|power.?(fail|cut|outage)|outage/i,'The grid was not available (power cut). The inverter stops for safety (anti-islanding) and restarts about a minute after power returns.','Nothing to do. If you had no power cut, check the solar MCB/isolator and the AC cable to the inverters.'],
+ [/insul|iso|ground|earth|leak|gfci|rcd|residual/i,'Leakage to earth on the panel or cable side, often from water or a damaged connector.','Ask the installer to check panel cables, MC4 connectors and earthing. Do not touch damaged cables.'],
+ [/temp|heat|therm/i,'The inverter became too hot.','Make sure it has shade and free air around it.'],
+ [/(pv|dc|input|string).{0,12}(over|high).?volt/i,'Panel voltage was higher than the inverter input allows.','Ask the installer to check the panel model matches the inverter (cold mornings raise panel voltage).'],
+ [/(pv|dc|input|string).{0,12}(low|under|no)|no.?(pv|dc|input)/i,'Little or no power from a panel input. Normal at dawn, dusk or heavy cloud.','If it happens at midday in sun, check that panel for shade, dirt or a loose connector.'],
+ [/comm|offline|lost.?conn|logger|wifi|wi-fi|network|signal/i,'The datalogger lost its connection.','Check the router and the datalogger power. Data is uploaded again when it reconnects.'],
+ [/relay|hardware|internal|eeprom|dsp|fault.?code|self.?test|bus/i,'An internal inverter fault.','Switch the solar AC off for 5 minutes and on again. If it comes back, contact TSUN service or the installer.']];
+function almHelp(name){const h=ALM_HELP.find(x=>x[0].test(name));return h?{cause:h[1],todo:h[2]}:null;}
+
+/* ---------- grid events ---------- */
+function gridKind(name){const n=String(name||'');
+  if(/freq/i.test(n))return'freq';
+  if(/(pv|dc|bus|input|string|panel|module|temp|insul|iso)/i.test(n))return null;
+  if(/(over|high).?volt|ovp|volt.{0,6}high|u\s*>/i.test(n))return'over';
+  if(/(under|low).?volt|uvp|volt.{0,6}low|u\s*</i.test(n))return'under';
+  if(/grid|mains|utility|island|ac.?(loss|lost|fail|abnormal|disconn|off)|no.?ac|power.?(fail|cut|outage)|outage|blackout/i.test(n))return'lost';
+  return null;}
+const GK={over:['High grid voltage','bad'],under:['Low grid voltage','bad'],freq:['Grid frequency out of range','bad'],lost:['Grid lost (power cut)','bad'],gap:['No data in daylight (power cut or Wi-Fi drop)','warn'],trip:['Inverter stopped, grid normal','warn']};
+const CONF=k=>k==='over'||k==='under'||k==='freq'||k==='lost';
+function gapWindows(rec){
+  const s=(rec.samples||[]).filter(x=>x.t).sort((a,b)=>a.t-b.t);if(s.length<12)return[];
+  const iv=[];for(let i=1;i<s.length;i++)iv.push(s[i].t-s[i-1].t);iv.sort((a,b)=>a-b);if(iv[Math.floor(iv.length/2)]>11*60000)return[];
+  const st=sunTimes(rec.date);const lo=st.rise+50*60000,hi=st.set-50*60000;const out=[];
+  for(let i=1;i<s.length;i++){const a=s[i-1].t,b=s[i].t;if(b-a<18*60000)continue;const A=Math.max(a+5*60000,lo),B=Math.min(b,hi);if(B-A>=10*60000)out.push({a:A,b:B,k:'gap'});}
+  return out;}
+function estLost(o){const exp=expectedPts(ymd(new Date(o.a)));if(!exp.length)return null;let e=0;for(let t=o.a;t<o.b;t+=300000){let b=null;exp.forEach(p=>{if(!b||Math.abs(p[0]-t)<Math.abs(b[0]-t))b=p;});if(b)e+=b[1]*Math.min(300000,o.b-t)/3600000;}return e/1000;}
+async function recOf(date){return DAYS[date]||await IDB.get(date)||{date,samples:[],cloud:[]};}
+async function outages(days){
+  const from=parseYmd(addDays(todayStr(),-(days-1))).getTime();const ev=[];
+  ALM.forEach(a=>{const k=gridKind(a.name);if(!k||!a.a||a.a<from)return;ev.push({a:a.a,b:a.open?Date.now():Math.max(a.b||0,a.a+60000),k,src:'TSUN',name:a.name,devs:new Set([a.sn||String(a.devId||'')]),open:a.open});});
+  for(let i=0;i<days;i++){const date=addDays(todayStr(),-i);const rec=await recOf(date);if(!rec.samples||rec.samples.length<6)continue;
+    tripWindows(rec).forEach(t=>ev.push({a:t.a,b:t.b+300000,k:gridBad(t.v)?(t.v>gHi()?'over':'under'):'trip',src:'readings',v:t.v,lost:t.lost,devs:new Set()}));
+    gapWindows(rec).forEach(g=>ev.push(Object.assign(g,{src:'readings',devs:new Set()})));}
+  ev.sort((x,y)=>x.a-y.a);const rank={lost:5,over:4,under:4,freq:3,trip:2,gap:1};const out=[];
+  for(const e of ev){const l=out[out.length-1];
+    if(l&&e.a<=l.b+120000){l.b=Math.max(l.b,e.b);if(rank[e.k]>rank[l.k]){l.k=e.k;l.name=e.name||l.name;}if(e.src!==l.src&&!l.src.includes(e.src))l.src+=' + '+e.src;e.devs.forEach(d=>d&&l.devs.add(d));l.open=l.open||e.open;l.v=l.v??e.v;if(e.lost!=null)l.lost=(l.lost||0)+e.lost;}
+    else out.push(Object.assign({},e,{devs:new Set([...e.devs].filter(Boolean))}));}
+  out.forEach(o=>{o.min=(o.b-o.a)/60000;if(o.lost==null)o.lost=estLost(o);o.day=ymd(new Date(o.a));});
+  return out.filter(o=>o.min>=1).reverse();
+}
+function voltStats(rec){const v=(rec.samples||[]).filter(s=>s.v>50).sort((a,b)=>a.t-b.t);if(!v.length)return null;let mn=v[0],mx=v[0],sum=0,warnM=0,badM=0;
+  v.forEach((s,i)=>{if(s.v<mn.v)mn=s;if(s.v>mx.v)mx=s;sum+=s.v;const dt=i?Math.min(10,(s.t-v[i-1].t)/60000):5;if(gridBad(s.v))badM+=dt;else if(s.v>=Number(S.vWarn||253))warnM+=dt;});
+  const f=(rec.samples||[]).map(s=>s.f).filter(x=>x>40);return{min:mn.v,minT:mn.t,max:mx.v,maxT:mx.t,avg:sum/v.length,n:v.length,warnM,badM,fmin:f.length?Math.min(...f):null,fmax:f.length?Math.max(...f):null};}
+
+/* ---------- loading grid voltage for past days (TSUN device history) ---------- */
+async function loadGridDays(n,say){
+  let done=0,fail=0;for(let i=1;i<=n;i++){const date=addDays(todayStr(),-i);const rec=await recOf(date);if(rec.devHistAt)continue;
+    say&&say(`Loading grid voltage ${date} (${i}/${n})…`);try{const r=await loadDevHist(date,true);if(r&&r.samples&&r.samples.some(s=>s.v>50))done++;else fail++;}catch(e){if(e instanceof AuthErr)throw e;fail++;}
+    if(fail>=4&&!done)break;}
+  return done;}
+
+/* ---------- small SVG charts ---------- */
+function voltSvg(rec,outs){
+  const pts=(rec.samples||[]).filter(s=>s.v>50).sort((a,b)=>a.t-b.t);if(pts.length<2)return'<p class="note">No grid voltage readings for this day yet.</p>';
+  const W=340,H=150,L=30,R=6,T=8,B=18;const st=sunTimes(rec.date);const t0=Math.min(pts[0].t,st.rise),t1=Math.max(pts[pts.length-1].t,st.set);
+  const vs=pts.map(p=>p.v);const hiL=gHi(),loL=gLo(),wn=Number(S.vWarn||253);let lo=Math.min(Math.min(...vs)-4,220),hi=Math.max(Math.max(...vs)+4,hiL+3);if(Math.min(...vs)<lo+2)lo=Math.min(...vs)-4;
+  const X=t=>L+(t-t0)/(t1-t0||1)*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);let g='';
+  (outs||[]).forEach(o=>{if(o.b<t0||o.a>t1)return;const a=X(Math.max(o.a,t0)),b=X(Math.min(o.b,t1));g+=`<rect x="${a}" y="${T}" width="${Math.max(2,b-a)}" height="${H-T-B}" fill="${CONF(o.k)?'rgba(255,90,110,.22)':'rgba(255,194,51,.18)'}"/>`;});
+  for(let v=Math.ceil(lo/10)*10;v<=hi;v+=10)g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-4}" y="${Y(v)+3}" text-anchor="end">${v}</text>`;
+  [[hiL,'var(--bad)','fault '+hiL],[wn,'var(--warn)','warn '+wn],[loL,'var(--bad)','fault '+loL]].forEach(([v,c,t])=>{if(v>lo&&v<hi)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c}" stroke-dasharray="4 3" stroke-width="1"/><text x="${W-R}" y="${Y(v)-3}" text-anchor="end" style="fill:${c}">${t} V</text>`;});
+  let d='';pts.forEach((p,i)=>{d+=(i&&p.t-pts[i-1].t<16*60000?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1);});
+  g+=`<path d="${d}" fill="none" stroke="var(--grid1)" stroke-width="1.8"/>`;
+  pts.forEach(p=>{if(gridBad(p.v))g+=`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="2.6" fill="var(--bad)"/>`;else if(p.v>=wn)g+=`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="2" fill="var(--warn)"/>`;});
+  for(let h=Math.ceil(t0/3600000/3)*3;h*3600000<=t1;h+=3){const t=h*3600000;const d0=new Date(t);if(d0.getHours()%3)continue;g+=`<text x="${X(t)}" y="${H-4}" text-anchor="middle">${pad(d0.getHours())}:00</text>`;}
+  // hours on local clock
+  return`<div class="chart"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div>`;
+}
+function rangeSvg(days){ /* days: [{date,st,outMin,possMin}] oldest first */
+  const W=340,H=170,L=30,R=6,T=8,B=18,H1=100;const n=days.length||1;const bw=(W-L-R)/n;let g='';
+  const all=days.filter(d=>d.st);let lo=Math.min(220,...all.map(d=>d.st.min))-4,hi=Math.max(gHi()+3,...all.map(d=>d.st.max))+2;const Y=v=>T+(hi-v)/(hi-lo)*(H1-T);
+  for(let v=Math.ceil(lo/10)*10;v<=hi;v+=10)g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-4}" y="${Y(v)+3}" text-anchor="end">${v}</text>`;
+  if(gHi()<hi)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(gHi())}" y2="${Y(gHi())}" stroke="var(--bad)" stroke-dasharray="4 3"/>`;
+  const mxM=Math.max(30,...days.map(d=>d.outMin+d.possMin));const Y2=m=>H-B-(m/mxM)*(H-B-H1-14);
+  days.forEach((d,i)=>{const x=L+i*bw,w=Math.max(1.5,bw*0.62),cx=x+bw/2;
+    if(d.st){const c=gridBad(d.st.max)||gridBad(d.st.min)?'var(--bad)':d.st.max>=Number(S.vWarn||253)?'var(--warn)':'var(--grid1)';g+=`<rect x="${cx-w/2}" y="${Y(d.st.max)}" width="${w}" height="${Math.max(2,Y(d.st.min)-Y(d.st.max))}" rx="${Math.min(3,w/2)}" fill="${c}" opacity=".85"/>`;}
+    if(d.outMin)g+=`<rect x="${cx-w/2}" y="${Y2(d.outMin)}" width="${w}" height="${H-B-Y2(d.outMin)}" fill="var(--bad)"/>`;
+    if(d.possMin)g+=`<rect x="${cx-w/2}" y="${Y2(d.outMin+d.possMin)}" width="${w}" height="${Y2(d.outMin)-Y2(d.outMin+d.possMin)}" fill="var(--warn)" opacity=".8"/>`;
+    const lab=n<=10||i%Math.ceil(n/8)===0;if(lab)g+=`<text x="${cx}" y="${H-4}" text-anchor="middle">${parseYmd(d.date).getDate()}</text>`;});
+  g+=`<text x="${L}" y="${H1+10}" style="fill:var(--ink-3)">outage minutes per day (max ${Math.round(mxM)})</text>`;
+  return`<div class="chart"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div>`;
+}
+
+/* ---------- render: alarms card ---------- */
+function stationPills(){const st=ST.station||{};const ns=String(st.networkStatus||'');const ws=String(st.businessWarningStatus||'');
+  const net={NORMAL:['Online','good'],ALL_OFFLINE:['All devices offline','bad'],PARTIAL_OFFLINE:['Some devices offline','warn'],NO_DEVICE:['No device','warn']}[ns];
+  const al=ws==='ALERTING'?['Alerting','bad']:ws==='NORMAL'?['No Alerts','good']:null;
+  return(net?`<span class="sp ${net[1]}">${net[0]}</span>`:'')+(al?`<span class="sp ${al[1]}">${al[0]}</span>`:'')+(st.lastUpdateTime?`<span class="hint">TSUN updated ${fT(parseTime(st.lastUpdateTime))}</span>`:'');}
+function renderAlm(){
+  if(!$('almList'))return;const open=ALM.filter(a=>a.open),rest=ALM.filter(a=>!a.open);
+  $('almState').innerHTML=stationPills();
+  $('almTabs').innerHTML=[['all','All',ALM.length],['ing','Alerting',open.length],['res','Restored',rest.length]].map(([k,l,n])=>`<button data-k="${k}" aria-pressed="${ST.almTab===k}">${l} (${n})</button>`).join('');
+  $('almLv').innerHTML=[[-1,'All levels'],[2,'Fault'],[1,'Warning'],[0,'Notice']].map(([k,l])=>`<button class="chip" data-l="${k}" aria-pressed="${ST.almLv===k}">${l}${k>=0?' '+ALM.filter(a=>a.lvl===k).length:''}</button>`).join('');
+  let L=ST.almTab==='ing'?open:ST.almTab==='res'?rest:ALM;if(ST.almLv>=0)L=L.filter(a=>a.lvl===ST.almLv);
+  const top={};ALM.forEach(a=>top[a.name]=(top[a.name]||0)+1);const tops=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  $('almSum').textContent=ALM.length?`${ALM.length} in ${S.almDays||90} days · most often: ${tops.map(([n,c])=>n+' ×'+c).join(', ')}`:'';
+  $('almBadge').innerHTML=open.length?`<span class="badge">${open.length}</span>`:(ALM.length||ST.almAt?'<span class="badge ok">✓</span>':'');
+  $('almList').innerHTML=L.length?L.slice(0,ST.almN).map(a=>{const n=invNo(a.sn);const dur=a.a?((a.open?Date.now():(a.b||a.a))-a.a)/60000:null;
+    return`<button class="alm lv${a.lvl}" data-id="${esc(a.id)}"><div class="r1"><span class="lvp ${LVC[a.lvl]}">${LVN[a.lvl]}</span><b>${esc(a.name)}</b><span class="stp ${a.open?'ing':'res'}">${a.open?'Alerting':'Restored'}</span></div>
+    <div class="r2">${devTypeName(a.dt)}${n?' '+n:''} · ${esc(a.sn||'--')}</div><div class="r2">${fT(a.a)} – ${a.open?'now':fT(a.b)} · ${fDur(dur)}</div></button>`;}).join('')+(L.length>ST.almN?`<button class="btn sm" id="almMore">Show more (${L.length-ST.almN})</button>`:'')
+    :`<p class="note">${ST.almAt||ALM.length?'No alarms here. Same as TSUN: '+(ST.almTab==='ing'?'nothing alerting now.':'none in this period.'):'Alarms load after sign-in.'}</p>`;
+  $('almTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.almTab=b.dataset.k;ST.almN=15;renderAlm();});
+  $('almLv').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.almLv=Number(b.dataset.l);ST.almN=15;renderAlm();});
+  const m=$('almMore');if(m)m.onclick=()=>{ST.almN+=30;renderAlm();};
+  $('almList').querySelectorAll('.alm').forEach(b=>b.onclick=()=>openAlarm(ALM.find(a=>a.id===b.dataset.id)));
+}
+async function openAlarm(a){if(!a)return;const n=invNo(a.sn);const h=almHelp(a.name);const k=gridKind(a.name);
+  const dur=a.a?((a.open?Date.now():(a.b||a.a))-a.a)/60000:null;
+  const base=`<h2 style="font-family:var(--f-disp);margin:0 0 6px">${esc(a.name)}</h2>
+   <div class="r1" style="display:flex;gap:6px;margin-bottom:8px"><span class="lvp ${LVC[a.lvl]}">${LVN[a.lvl]}</span><span class="stp ${a.open?'ing':'res'}">${a.open?'Alerting':'Restored'}</span>${k?`<span class="sp bad">Grid event</span>`:''}</div>
+   <div class="dv"><span>Device</span><b>${devTypeName(a.dt)}${n?' '+n:''}</b><span>Serial</span><b>${esc(a.sn||'--')}</b><span>Started</span><b>${fT(a.a)}</b><span>Ended</span><b>${a.open?'still alerting':fT(a.b)}</b><span>Duration</span><b>${fDur(dur)}</b>${a.code!=null?`<span>Code</span><b>${esc(a.code)}</b>`:''}</div>`;
+  openSheet(base+`<div id="almDet" class="hint" style="margin-top:10px">Asking TSUN for details…</div><div class="bar" style="margin-top:10px"><button class="btn sm" id="almShare">Share this alarm</button></div>`);
+  const txt=()=>`⚠️ *${S.stationName}* alarm\n${a.name} (${LVN[a.lvl]}, ${a.open?'alerting':'restored'})\n${devTypeName(a.dt)}${n?' '+n:''} ${a.sn}\n${fT(a.a)} – ${a.open?'now':fT(a.b)} (${fDur(dur)})`;
+  $('almShare').onclick=()=>shareText(txt(),false);
+  let d=null;try{d=await alarmDetail(a);}catch(e){}
+  const texts=[];const walk=(o,dep)=>{if(!o||dep>3)return;if(Array.isArray(o))return o.forEach(x=>walk(x,dep+1));if(typeof o!=='object')return;
+    for(const[kk,v]of Object.entries(o)){if(typeof v==='string'&&v.length>3&&/cause|reason|suggest|solution|advice|handl|measure|desc|content|remark|explain/i.test(kk)&&!texts.some(t=>t[1]===v))texts.push([kk,v]);else if(v&&typeof v==='object')walk(v,dep+1);}};
+  walk(d,0);const lab=kk=>/cause|reason/i.test(kk)?'Possible cause':/suggest|solution|advice|handl|measure/i.test(kk)?'What to do':'Details';
+  const el=$('almDet');if(!el)return;
+  el.innerHTML=(texts.length?texts.map(([kk,v])=>`<div class="lab" style="margin-top:6px">${lab(kk)} (TSUN)</div><div style="color:var(--ink-2)">${esc(v)}</div>`).join(''):'')
+   +(h?`<div class="lab" style="margin-top:8px">${texts.length?'In plain words':'Possible cause'}</div><div style="color:var(--ink-2)">${esc(h.cause)}</div><div class="lab" style="margin-top:6px">What to do</div><div style="color:var(--ink-2)">${esc(h.todo)}</div>`:'')
+   +(!texts.length&&!h?'TSUN gave no more detail for this alarm.':'');
+}
+
+/* ---------- render: grid voltage and outages card ---------- */
+let goSeq=0;
+async function renderGO(){
+  if(!$('goTiles'))return;const seq=++goSeq;const N=ST.goDays;const multi=N>1;
+  $('goSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.d)===N));
+  const outs=await outages(multi?N:Math.max(1,Math.round((Date.now()-parseYmd(ST.selDate).getTime())/86400000)+1));if(seq!==goSeq)return;
+  const mine=multi?outs:outs.filter(o=>o.day===ST.selDate);ST.goOuts=mine;
+  const conf=mine.filter(o=>CONF(o.k)),poss=mine.filter(o=>o.k==='gap'),trips=mine.filter(o=>o.k==='trip');
+  const down=conf.reduce((a,o)=>a+o.min,0),pdown=poss.reduce((a,o)=>a+o.min,0);const longest=conf.reduce((m,o)=>o.min>m?o.min:m,0);
+  const lost=mine.reduce((a,o)=>a+(o.lost||0),0);
+  let dayL=0;const dates=[];for(let i=(multi?N-1:0);i>=0;i--){const d=multi?addDays(todayStr(),-i):ST.selDate;dates.push(d);const s=sunTimes(d);dayL+=Math.max(0,(Math.min(s.set,d===todayStr()?Date.now():s.set)-s.rise)/60000);}
+  const avail=dayL>0?Math.max(0,100*(1-down/dayL)):null;
+  const days=[];let vMax=null,vMin=null,warnM=0,badM=0,withV=0;for(const d of dates){const rec=await recOf(d);const st=voltStats(rec);if(st){withV++;warnM+=st.warnM;badM+=st.badM;if(!vMax||st.max>vMax.v)vMax={v:st.max,t:st.maxT};if(!vMin||st.min<vMin.v)vMin={v:st.min,t:st.minT};}
+    days.push({date:d,st,outMin:conf.filter(o=>o.day===d).reduce((a,o)=>a+o.min,0),possMin:poss.filter(o=>o.day===d).reduce((a,o)=>a+o.min,0),rec});}
+  if(seq!==goSeq)return;ST.goSum={N:multi?N:1,date:ST.selDate,conf:conf.length,poss:poss.length,trips:trips.length,down,pdown,longest,lost,avail,vMax,vMin,warnM,badM,withV,days:dates.length};
+  const T=[['Grid outages',conf.length,conf.length?'bad':'good',conf.length?'total '+fDur(down):'none'],['Possible cuts',poss.length,poss.length?'warn':'good',poss.length?fDur(pdown)+' no data':'none'],
+    ['Longest outage',longest?fDur(longest):'--',longest>60?'bad':'',conf.length?fT(conf.reduce((m,o)=>o.min>m.min?o:m,conf[0]).a):''],['Energy lost',lost>0?fmt(lost,2)+' kWh':'--','',lost>0?'about '+rupee(lost*blendRate()):'estimated'],
+    ['Highest voltage',vMax?fmt(vMax.v,1)+' V':'--',vMax&&gridBad(vMax.v)?'bad':vMax&&vMax.v>=Number(S.vWarn||253)?'warn':'good',vMax?fT(vMax.t):''],['Lowest voltage',vMin?fmt(vMin.v,1)+' V':'--',vMin&&gridBad(vMin.v)?'bad':'good',vMin?fT(vMin.t):''],
+    ['Grid availability',avail!=null?fmt(avail,avail>99.9?2:1)+'%':'--',avail!=null&&avail<98?'warn':'good','of daylight hours'],['Time over '+(S.vWarn||253)+' V',fDur(warnM+badM),badM?'bad':warnM?'warn':'good',badM?fDur(badM)+' over '+gHi()+' V':'']];
+  $('goTiles').innerHTML=T.map(([k,v,c,s])=>`<div class="gt ${c}"><small>${k}</small><b>${esc(String(v))}</b><span>${esc(s||'')}</span></div>`).join('');
+  $('goChart').innerHTML=multi?rangeSvg(days):voltSvg(days[0].rec,mine);
+  $('goCap').textContent=multi?'Bars: daily lowest to highest grid voltage (colour shows the worst). Below: outage minutes (red = grid fault, amber = no data).':'Grid voltage through the day. Red shading = grid outage, amber = no data.';
+  const kinds={};mine.forEach(o=>kinds[o.k]=(kinds[o.k]||0)+1);
+  $('goKinds').innerHTML=Object.entries(kinds).map(([k,c])=>`<span class="sp ${GK[k][1]}">${GK[k][0]} ×${c}</span>`).join('');
+  $('goList').innerHTML=mine.length?mine.slice(0,ST.goN||20).map(o=>`<div class="al ${GK[o.k][1]}"><span class="ic">${CONF(o.k)?'⚡':'?'}</span><span><b>${GK[o.k][0]}</b>${o.open?' · <b style="color:var(--bad)">now</b>':''}<small>${fT(o.a)} – ${o.open?'now':hm(o.b)} · ${fDur(o.min)}${o.v?' · '+fmt(o.v,1)+' V':''}${o.lost?' · ~'+fmt(o.lost,2)+' kWh lost':''}<br>${esc(o.name||'')}${o.name?' · ':''}from ${esc(o.src)}${o.devs&&o.devs.size?' · '+o.devs.size+' device'+(o.devs.size>1?'s':''):''}</small></span></div>`).join('')+(mine.length>(ST.goN||20)?`<button class="btn sm" id="goMore">Show more (${mine.length-(ST.goN||20)})</button>`:'')
+    :'<p class="note">No grid outages found in this period. 👍</p>';
+  const gm=$('goMore');if(gm)gm.onclick=()=>{ST.goN=(ST.goN||20)+40;renderGO();};
+  const miss=multi?dates.filter((d,i)=>d!==todayStr()&&!days[i].st).length:0;
+  $('goLoad').hidden=!miss;$('goLoad').textContent=`Load grid voltage for ${miss} more day${miss>1?'s':''} from TSUN`;
+  $('goNote').textContent=multi?`last ${N} days`:parseYmd(ST.selDate).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+}
+
+/* ---------- render: everything from TSUN ---------- */
+const nice=k=>String(k).replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
+function niceVal(k,v){if(typeof v==='boolean')return v?'Yes':'No';if(typeof v==='number'&&/time|date|day$/i.test(k)&&v>1e9)return fT(parseTime(v));return String(v);}
+function kvRows(o,skip){return Object.entries(scalars(o)).filter(([k])=>!(skip&&skip.test(k))).map(([k,v])=>`<span>${esc(nice(k))}</span><b>${esc(niceVal(k,v))}</b>`).join('');}
+function renderAllData(){
+  if(!$('allBody'))return;const tabs=[['cmp','Compare'],['plant','Plant'],...S.devIds.map((d,i)=>['inv'+i,'Inverter '+(i+1)]),['log','Datalogger']];
+  if(!tabs.some(t=>t[0]===ST.allTab))ST.allTab='cmp';
+  $('allSeg').innerHTML=tabs.map(([k,l])=>`<button class="chip" data-k="${k}" aria-pressed="${ST.allTab===k}">${l}</button>`).join('');
+  $('allSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.allTab=b.dataset.k;renderAllData();});
+  let h='';const tab=ST.allTab;
+  if(tab==='cmp'){const inv=S.devIds.map((d,i)=>{const live=ST.invs.find(x=>x.dev&&x.dev.id===d.id);const c=DEVINFO[d.id];const dec=live?live.dec:(c?decode(c.fields):{});return{i,d,dec,c};});
+    const pvk=(dec,j)=>dec.pv&&dec.pv[j]?dec.pv[j]:{};
+    const rows=[['Status',x=>x.dec.status||'--'],['Power now',x=>fW(x.dec.pac)],['Today',x=>fmt(x.dec.eday,2)+' kWh'],['Lifetime',x=>fmt(x.dec.etot,0)+' kWh'],['PV1 power',x=>fW(pvk(x.dec,0).p)],['PV1 voltage',x=>fmt(pvk(x.dec,0).v,1)+' V'],['PV2 power',x=>fW(pvk(x.dec,1).p)],['PV2 voltage',x=>fmt(pvk(x.dec,1).v,1)+' V'],
+      ['PV1 today',x=>fmt(pvk(x.dec,0).day,2)+' kWh'],['PV2 today',x=>fmt(pvk(x.dec,1).day,2)+' kWh'],['Grid',x=>fmt(x.dec.vac,1)+' V'],['Frequency',x=>fmt(x.dec.freq,2)+' Hz'],['Temperature',x=>fmt(x.dec.temp,1)+' °C'],['Rated',x=>fW(x.dec.rated)],['Serial',x=>x.d.sn||'--'],['Alarms (period)',x=>String(ALM.filter(a=>a.sn===x.d.sn).length)],['Data time',x=>x.c&&x.c.dt?hm(x.c.dt):'--']];
+    const best=Math.max(0,...inv.map(x=>x.dec.eday||0));
+    h=`<div class="cmp" style="grid-template-columns:auto repeat(${inv.length},1fr)"><span></span>${inv.map(x=>`<b class="hd">INV ${x.i+1}</b>`).join('')}${rows.map(([l,f])=>`<span>${l}</span>${inv.map(x=>`<b>${esc(f(x))}</b>`).join('')}`).join('')}</div>`
+      +(best>0.3?`<div class="lab" style="margin-top:10px">Share of today's energy</div>`+inv.map(x=>`<div class="pbar"><span>INV ${x.i+1}</span><i style="width:${Math.round((x.dec.eday||0)/best*100)}%"></i><b>${fmt(x.dec.eday,2)}</b></div>`).join(''):'');}
+  else if(tab==='plant'){const st=ST.station||{};h=`<div class="dv">${kvRows(st,/^(id|regionLevel\d|regionNationId)$/)}</div>`;
+    if(ST.saved)h+=`<div class="lab" style="margin-top:10px">Energy saved</div><div class="dv">${kvRows(ST.saved,/systemId/)}</div>`;
+    if(ST.flow&&typeof ST.flow==='object')h+=`<div class="lab" style="margin-top:10px">Live flow</div><div class="dv">${kvRows(ST.flow,/systemId/)}</div>`;}
+  else if(tab==='log'){const lg=(ST.devices||[]).filter(d=>Number(d.deviceType)===18);h=lg.length?lg.map(d=>`<div class="dv">${kvRows(d,/^(batteries|firmwares)$/)}</div>`).join('<hr>'):'<p class="note">No datalogger listed.</p>';
+    if(ST.comm&&ST.comm.length)h+=`<div class="lab" style="margin-top:10px">Communication</div>`+ST.comm.map(c=>`<div class="dv">${kvRows(c)}</div>`).join('<hr>');}
+  else{const i=Number(tab.slice(3));const d=S.devIds[i];const c=d&&DEVINFO[d.id];if(!c){h='<p class="note">No data from this inverter yet.</p>';}
+    else{const cats={};c.fields.forEach(f=>{(cats[f.cat||'Other']=cats[f.cat||'Other']||[]).push(f);});
+      h=`<p class="hint">All ${c.fields.length} values TSUN sends for ${esc(d.sn)}, read ${fT(c.t)}.</p>`+Object.entries(cats).map(([k,L])=>`<details class="set" ${k===Object.keys(cats)[0]?'open':''}><summary class="lab" style="margin:8px 0 4px">${esc(k)} (${L.length}) ▾</summary><div class="dv">${L.map(f=>`<span>${esc(f.key)}</span><b>${esc(f.value)}${f.unit?' '+esc(f.unit):''}</b>`).join('')}</div></details>`).join('');}}
+  $('allBody').innerHTML=h;
+}
+function allDataText(){const L=[`TSUN data for ${S.stationName} at ${fT(Date.now())}`,''];const st=scalars(ST.station||{});L.push('PLANT');Object.entries(st).forEach(([k,v])=>L.push(nice(k)+': '+niceVal(k,v)));
+  S.devIds.forEach((d,i)=>{const c=DEVINFO[d.id];if(!c)return;L.push('','INVERTER '+(i+1)+' ('+d.sn+')');let cat='';c.fields.forEach(f=>{if(f.cat!==cat){cat=f.cat;L.push('['+cat+']');}L.push(f.key+': '+f.value+(f.unit?' '+f.unit:''));});});return L.join('\n');}
+
+/* ---------- reports: canvas images, PDF and CSV ---------- */
+function repCanvas(title,sub,blocks){
+  const W=1080,cv=document.createElement('canvas');cv.width=W;cv.height=4200;const x=cv.getContext('2d');bgFill(x,W,4200);let y=70;
+  x.fillStyle=PAL.ink;x.font=F(58,'700','Barlow Condensed');x.fillText(title,56,y+10);y+=56;x.fillStyle=PAL.i3;x.font=F(28);x.fillText(sub,56,y);y+=40;
+  for(const b of blocks){
+    if(b.t==='tiles'){const cols=b.cols||2,gw=(W-112-(cols-1)*20)/cols,gh=150;b.items.forEach((it,i)=>{const cx=56+(i%cols)*(gw+20),cy=y+Math.floor(i/cols)*(gh+20);const g=x.createLinearGradient(cx,cy,cx+gw,cy+gh);g.addColorStop(0,it[2]||'#3ab0ff');g.addColorStop(1,it[3]||'#7b5cff');x.fillStyle=g;rr(x,cx,cy,gw,gh,26);x.fill();
+      x.fillStyle='rgba(255,255,255,.85)';x.font=F(26,'600');x.fillText(it[0].toUpperCase(),cx+24,cy+42);x.fillStyle='#fff';x.font=F(54,'700','Barlow Condensed');x.fillText(it[1],cx+24,cy+104);if(it[4]){x.font=F(24);x.fillStyle='rgba(255,255,255,.85)';x.fillText(it[4],cx+24,cy+136);}});
+      y+=Math.ceil(b.items.length/cols)*(gh+20)+10;}
+    else if(b.t==='bars'){x.fillStyle=PAL.i3;x.font=F(26,'600');x.fillText(b.title.toUpperCase(),56,y+24);y+=40;const H=260,n=b.values.length||1,bw=(W-112)/n,mx=Math.max(...b.values.map(v=>v||0),0.01);
+      x.fillStyle=PAL.card;rr(x,48,y-8,W-96,H+56,20);x.fill();
+      b.values.forEach((v,i)=>{const h=(v||0)/mx*(H-30);const bx=56+i*bw+bw*0.15;const g=x.createLinearGradient(0,y+H-h,0,y+H);g.addColorStop(0,b.c1||'#ffd54a');g.addColorStop(1,b.c2||'#ff6a3d');x.fillStyle=(b.colors&&b.colors[i])||g;rr(x,bx,y+H-h,Math.max(3,bw*0.7),Math.max(2,h),Math.min(8,bw*0.3));x.fill();
+        if(n<=12||i%Math.ceil(n/10)===0){x.fillStyle=PAL.i3;x.font=F(22);x.textAlign='center';x.fillText(b.labels[i],bx+bw*0.35,y+H+30);x.textAlign='left';}});
+      x.fillStyle=PAL.ink;x.font=F(22);x.fillText('max '+fmt(mx,b.dec??1)+' '+(b.unit||''),W-300,y+14);y+=H+70;}
+    else if(b.t==='rows'){x.fillStyle=PAL.i3;x.font=F(26,'600');x.fillText(b.title.toUpperCase(),56,y+24);y+=44;if(!b.rows.length){x.fillStyle=PAL.ink;x.font=F(28);x.fillText(b.empty||'None',56,y+20);y+=50;}
+      b.rows.slice(0,b.max||14).forEach(r=>{x.fillStyle=PAL.card;rr(x,48,y-6,W-96,86,18);x.fill();x.fillStyle=r[0];x.beginPath();x.arc(84,y+36,12,0,7);x.fill();x.fillStyle=PAL.ink;x.font=F(30,'600');x.fillText(String(r[1]).slice(0,52),112,y+30);x.fillStyle=PAL.i3;x.font=F(24);x.fillText(String(r[2]).slice(0,70),112,y+64);y+=96;});
+      if(b.rows.length>(b.max||14)){x.fillStyle=PAL.i3;x.font=F(24);x.fillText('+ '+(b.rows.length-(b.max||14))+' more',56,y+20);y+=40;}y+=10;}
+    else if(b.t==='text'){x.fillStyle=PAL.ink;x.font=F(28);String(b.text).split('\n').forEach(l=>{x.fillText(l,56,y+28);y+=40;});y+=10;}
+  }
+  y+=30;x.fillStyle=PAL.i3;x.font=F(24);x.fillText((S.stationName||'TSUN Solar')+' · TSUN microinverter · '+fmt(kWp(),2)+' kWp · '+fT(Date.now()),56,y);y+=40;
+  const o=document.createElement('canvas');o.width=W;o.height=y;o.getContext('2d').drawImage(cv,0,0);return o;
+}
+const LVCOL=['#6aa8ff','#ffc233','#ff5a6e'];
+function alarmBlocks(){const open=ALM.filter(a=>a.open);const by=[0,1,2].map(l=>ALM.filter(a=>a.lvl===l).length);
+  return[{t:'tiles',cols:2,items:[['Alerting now',String(open.length),open.length?'#ff5a6e':'#22d3a6',open.length?'#ff3d6e':'#1166cc',open.length?'needs attention':'No Alerts'],['All alarms',String(ALM.length),'#3ab0ff','#7b5cff','last '+(S.almDays||90)+' days'],['Faults',String(by[2]),'#ff6a3d','#ff3d6e'],['Warnings · Notices',by[1]+' · '+by[0],'#ffb300','#ff8a2a']]},
+    {t:'rows',title:'Latest alarms',rows:ALM.map(a=>[LVCOL[a.lvl],a.name,`${LVN[a.lvl]} · ${a.open?'ALERTING':'restored'} · ${invNo(a.sn)?'INV '+invNo(a.sn):devTypeName(a.dt)} · ${fT(a.a)}${a.open?'':' – '+fT(a.b)}`]),empty:'No alarms'}];}
+async function gridBlocks(){if(!ST.goSum)await renderGO();const s=ST.goSum||{};const o=ST.goOuts||[];
+  const per=s.N>1?`last ${s.N} days`:parseYmd(s.date||todayStr()).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+  const days=[];for(let i=(s.N||7)-1;i>=0;i--)days.push(s.N>1?addDays(todayStr(),-i):s.date);
+  return[{t:'tiles',cols:2,items:[['Grid outages',String(s.conf||0),s.conf?'#ff5a6e':'#22d3a6',s.conf?'#ff3d6e':'#1166cc',s.conf?'total '+fDur(s.down):'none'],['Possible power cuts',String(s.poss||0),'#ffb300','#ff8a2a',s.poss?fDur(s.pdown)+' no data':'none'],
+    ['Highest voltage',s.vMax?fmt(s.vMax.v,1)+' V':'--','#f857a6','#a033ff',s.vMax?fT(s.vMax.t):''],['Lowest voltage',s.vMin?fmt(s.vMin.v,1)+' V':'--','#3ab0ff','#1166cc',s.vMin?fT(s.vMin.t):''],
+    ['Availability',s.avail!=null?fmt(s.avail,1)+'%':'--','#22d3a6','#11a0c8','of daylight'],['Energy lost',s.lost?fmt(s.lost,2)+' kWh':'--','#ff9f1c','#ff4d6d',s.lost?'about '+rupee(s.lost*blendRate()):'']]},
+    ...(s.N>1?[{t:'bars',title:'Outage minutes per day',labels:days.map(d=>String(parseYmd(d).getDate())),values:days.map(d=>o.filter(x=>x.day===d&&x.k!=='trip').reduce((a,x)=>a+x.min,0)),unit:'min',dec:0,c1:'#ff8a8a',c2:'#ff3d6e'}]:[]),
+    {t:'rows',title:'Outages ('+per+')',rows:o.map(x=>[CONF(x.k)?'#ff5a6e':'#ffc233',GK[x.k][0]+' · '+fDur(x.min),fT(x.a)+' – '+(x.open?'now':hm(x.b))+(x.v?' · '+fmt(x.v,1)+' V':'')+(x.lost?' · ~'+fmt(x.lost,2)+' kWh lost':'')]),empty:'No outages 👍'},
+    {t:'text',text:`Fault limits: below ${gLo()} V or above ${gHi()} V. Warning above ${S.vWarn||253} V.`}];}
+function gridText(){const s=ST.goSum||{};const o=ST.goOuts||[];let t=`⚡ *${S.stationName}* grid report (${s.N>1?'last '+s.N+' days':s.date})\n`;
+  t+=`Grid outages: ${s.conf||0}${s.conf?' (total '+fDur(s.down)+', longest '+fDur(s.longest)+')':''}\nPossible power cuts (no data): ${s.poss||0}\n`;
+  if(s.vMax)t+=`Highest voltage: ${fmt(s.vMax.v,1)} V (${fT(s.vMax.t)})\nLowest voltage: ${fmt(s.vMin.v,1)} V (${fT(s.vMin.t)})\n`;
+  if(s.avail!=null)t+=`Grid availability: ${fmt(s.avail,1)}% of daylight\n`;if(s.lost)t+=`Energy lost: about ${fmt(s.lost,2)} kWh\n`;
+  if(o.length)t+='\n'+o.slice(0,15).map(x=>`• ${fT(x.a)}–${x.open?'now':hm(x.b)} ${GK[x.k][0]} (${fDur(x.min)}${x.v?', '+fmt(x.v,1)+' V':''})`).join('\n');return t;}
+function alarmText(){const open=ALM.filter(a=>a.open);let t=`🚨 *${S.stationName}* alarms (last ${S.almDays||90} days)\nAlerting now: ${open.length||'none (No Alerts)'}\nTotal: ${ALM.length}\n\n`;
+  t+=ALM.slice(0,20).map(a=>`• ${fT(a.a)} ${a.name} – ${LVN[a.lvl]}, ${a.open?'ALERTING':'restored'}${a.b?' '+fT(a.b):''}, ${invNo(a.sn)?'INV '+invNo(a.sn):devTypeName(a.dt)}`).join('\n');return t;}
+function monthBlocks(ym){const [Y,M]=ym.split('-').map(Number);const nd=new Date(Y,M,0).getDate();const labels=[],vals=[];for(let d=1;d<=nd;d++){const k=ym+'-'+pad(d);labels.push(String(d));vals.push(DAILY[k]?DAILY[k].kwh:null);}
+  const got=vals.filter(v=>v!=null);const tot=got.reduce((a,v)=>a+v,0);const best=got.length?Math.max(...got):null;const bi=vals.indexOf(best);const al=ALM.filter(a=>a.a&&ymd(new Date(a.a)).startsWith(ym)).length;
+  return[{t:'tiles',cols:2,items:[['Month total',fmt(tot,1)+' kWh','#ff9f1c','#ff4d6d',rupee(tot*blendRate())+' saved'],['Daily average',got.length?fmt(tot/got.length,2)+' kWh':'--','#3ab0ff','#7b5cff',got.length?fmt(tot/got.length/kWp(),2)+' kWh per kWp':''],
+    ['Best day',best!=null?fmt(best,2)+' kWh':'--','#22d3a6','#1166cc',bi>=0?(bi+1)+' '+new Date(Y,M-1,1).toLocaleDateString('en-IN',{month:'short'}):''],['TSUN alarms',String(al),'#f857a6','#a033ff','this month']]},
+    {t:'bars',title:'Daily production',labels,values:vals.map(v=>v||0),unit:'kWh',dec:2}];}
+function yearBlocks(y){const labels=[],vals=[];for(let m=1;m<=12;m++){labels.push(new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'short'}));vals.push(sumDaily(y+'-'+pad(m))||0);}const tot=vals.reduce((a,v)=>a+v,0);
+  return[{t:'tiles',cols:2,items:[['Year total',fmt(tot,0)+' kWh','#ff9f1c','#ff4d6d',rupee(tot*blendRate())+' saved'],['Per kWp',fmt(tot/kWp(),0)+' kWh','#3ab0ff','#7b5cff','specific yield'],['Lifetime',fmt(ST.cur&&ST.cur.etot||(ST.station||{}).generationTotal,0)+' kWh','#22d3a6','#1166cc',''],['CO₂ avoided',ST.saved?fmt(ST.saved.emissionReductionCO2,2)+' t':'--','#f857a6','#a033ff',ST.saved?fmt(ST.saved.treesPlanted,0)+' trees':'']]},
+    {t:'bars',title:'Monthly production',labels,values:vals,unit:'kWh',dec:0,c1:'#7fe3ff',c2:'#3a6bff'}];}
+function jpg(cv){const u=cv.toDataURL('image/jpeg',0.9);return{bin:atob(u.split(',')[1]),w:cv.width,h:cv.height};}
+function makePdf(imgs){
+  const o=[];o[1]='<< /Type /Catalog /Pages 2 0 R >>';let n=3;const kids=[];
+  imgs.forEach(im=>{const io=n++,co=n++,po=n++;const s=Math.min(555/im.w,802/im.h),w=im.w*s,h=im.h*s,x=(595-w)/2,y=842-20-h;
+    const cs=`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+    o[io]={head:`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bin.length} >>`,stream:im.bin};
+    o[co]={head:`<< /Length ${cs.length} >>`,stream:cs};o[po]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${io} 0 R >> >> /Contents ${co} 0 R >>`;kids.push(po);});
+  o[2]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+  let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const off=[];
+  for(let i=1;i<n;i++){off[i]=out.length;const v=o[i];out+=i+' 0 obj\n'+(typeof v==='string'?v:v.head+'\nstream\n'+v.stream+'\nendstream')+'\nendobj\n';}
+  const xr=out.length;out+='xref\n0 '+n+'\n0000000000 65535 f \n';for(let i=1;i<n;i++)out+=String(off[i]).padStart(10,'0')+' 00000 n \n';
+  out+=`trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;return btoa(out);}
+function shareB64(b64,name,mime,text){if(NB&&NB.shareFile&&!/^image/.test(mime))NB.shareFile(b64,name,mime);else if(NB&&NB.shareImage)NB.shareImage(b64,name,text||'');else{const a=document.createElement('a');a.href='data:'+mime+';base64,'+b64;a.download=name;a.click();}}
+const csvq=v=>{const s=v==null?'':String(v);return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+const csv=rows=>rows.map(r=>r.map(csvq).join(',')).join('\n');
+async function csvDay(date){const rec=await recOf(date);const s=[...(rec.samples||[])].sort((a,b)=>a.t-b.t);const np=Math.max(0,...s.map(x=>(x.pv||[]).length));
+  const head=['time','power W','energy kWh','grid V','frequency Hz','temp C',...Array.from({length:np},(_,i)=>`PV${i+1} W`)];
+  return csv([head,...s.map(x=>[new Date(x.t).toLocaleString('sv-SE'),x.p,x.e,x.v,x.f,x.tc,...Array.from({length:np},(_,i)=>x.pv&&x.pv[i]?x.pv[i][2]:'')])]);}
+const csvDaily=()=>csv([['date','kWh','source'],...Object.keys(DAILY).sort().map(d=>[d,DAILY[d].kwh,DAILY[d].src||''])]);
+const csvAlarms=()=>csv([['start','end','minutes','level','status','alarm','device','inverter','serial'],...ALM.map(a=>[a.a?new Date(a.a).toLocaleString('sv-SE'):'',a.b?new Date(a.b).toLocaleString('sv-SE'):'',a.a?Math.round(((a.open?Date.now():(a.b||a.a))-a.a)/60000):'',LVN[a.lvl],a.open?'Alerting':'Restored',a.name,devTypeName(a.dt),invNo(a.sn)||'',a.sn])]);
+const csvOut=()=>csv([['start','end','minutes','type','source','grid V','kWh lost'],...(ST.goOuts||[]).map(o=>[new Date(o.a).toLocaleString('sv-SE'),o.open?'':new Date(o.b).toLocaleString('sv-SE'),Math.round(o.min),GK[o.k][0],o.src,o.v||'',o.lost!=null?o.lost.toFixed(2):''])]);
+function shareCsv(name,text){const b=btoa(unescape(encodeURIComponent(text)));if(NB&&NB.shareFile)NB.shareFile(b,name,'text/csv');else{const a=document.createElement('a');a.href='data:text/csv;base64,'+b;a.download=name;a.click();}}
+function moreShare(){
+  const ym=ST.selDate.slice(0,7),y=ST.selDate.slice(0,4);const mName=parseYmd(ST.selDate).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const B=(id,ic,bg,t,s)=>`<button class="shbtn" id="${id}"><span class="ic" style="background:${bg}">${ic}</span><span><b>${t}</b><small>${s}</small></span></button>`;
+  openSheet(`<h2 style="font-family:var(--f-disp);margin:0 0 6px">More reports</h2>
+   ${B('rAlm','🚨','linear-gradient(135deg,#ff5a6e,#a033ff)','Alarm report','Image and text of TSUN alarms')}
+   ${B('rGrid','⚡','linear-gradient(135deg,#22d3a6,#1166cc)','Grid and outage report','Voltage, outages and lost energy ('+(ST.goDays>1?'last '+ST.goDays+' days':'selected day')+')')}
+   ${B('rMon','🗓️','linear-gradient(135deg,#ff9f1c,#ff4d6d)','Month report',mName+' as an image')}
+   ${B('rYear','📈','linear-gradient(135deg,#3ab0ff,#7b5cff)','Year report',y+' as an image')}
+   ${B('rPdf','📄','linear-gradient(135deg,#f857a6,#ff5a6e)','PDF report','Day, month, grid and alarms in one PDF')}
+   ${B('rAllTxt','🧾','var(--card2)','All TSUN data as text','Every value from the plant and inverters')}
+   <div class="lab" style="margin:8px 0 6px">Spreadsheet (CSV)</div>
+   <div class="chips"><button class="chip" id="cDay">Readings ${ST.selDate}</button><button class="chip" id="cDaily">Daily totals</button><button class="chip" id="cAlm">Alarms</button><button class="chip" id="cOut">Outages</button></div>
+   <div class="lab" style="margin:8px 0 6px">Text</div>
+   <div class="chips"><button class="chip" id="tAlmWa">Alarms → WhatsApp</button><button class="chip" id="tGridWa">Grid → WhatsApp</button><button class="chip" id="tCopy">Copy day report</button></div>
+   <div class="hint" id="rMsg"></div>`);
+  const msg=t=>{const e=$('rMsg');if(e)e.textContent=t;};
+  const img=(cv,name,text)=>shareImg(cv.toDataURL('image/png'),name,text);
+  $('rAlm').onclick=()=>img(repCanvas('Alarms','From TSUN · '+(S.stationName||''),alarmBlocks()),'alarms-'+todayStr()+'.png',alarmText());
+  $('rGrid').onclick=async()=>{msg('Preparing…');const b=await gridBlocks();img(repCanvas('Grid and outages',(S.stationName||'')+' · '+(ST.goDays>1?'last '+ST.goDays+' days':ST.selDate),b),'grid-'+todayStr()+'.png',gridText());msg('');};
+  $('rMon').onclick=()=>img(repCanvas(mName,(S.stationName||'')+' · month report',monthBlocks(ym)),'month-'+ym+'.png',`☀️ ${S.stationName} ${mName}: ${fmt(sumDaily(ym),1)} kWh`);
+  $('rYear').onclick=()=>img(repCanvas('Year '+y,(S.stationName||'')+' · year report',yearBlocks(y)),'year-'+y+'.png',`☀️ ${S.stationName} ${y}: ${fmt(sumDaily(y),0)} kWh`);
+  $('rPdf').onclick=async()=>{msg('Making the PDF…');await sleep(20);try{const o=Object.assign({hero:1,curve:1,panels:1,grid:1,week:1,issues:1},JSON.parse(localStorage.getItem('ts_shareopt')||'{}'));
+    const day=new Image();await new Promise(r=>{day.onload=r;day.onerror=r;day.src=drawCard(o);});const dc=document.createElement('canvas');dc.width=day.width||1080;dc.height=day.height||1350;dc.getContext('2d').drawImage(day,0,0);
+    const pages=[jpg(dc),jpg(repCanvas(mName,(S.stationName||'')+' · month report',monthBlocks(ym))),jpg(repCanvas('Grid and outages',(S.stationName||''),await gridBlocks())),jpg(repCanvas('Alarms','From TSUN',alarmBlocks()))];
+    shareB64(makePdf(pages),'solar-report-'+ST.selDate+'.pdf','application/pdf',reportText(ST.selDate,ST.dayRec,ST.dayPts));msg('');}catch(e){msg('PDF failed: '+e.message);}};
+  $('rAllTxt').onclick=()=>shareText(allDataText(),false);
+  $('cDay').onclick=async()=>shareCsv('readings-'+ST.selDate+'.csv',await csvDay(ST.selDate));
+  $('cDaily').onclick=()=>shareCsv('daily-totals.csv',csvDaily());
+  $('cAlm').onclick=()=>shareCsv('alarms.csv',csvAlarms());
+  $('cOut').onclick=async()=>{if(!ST.goOuts)await renderGO();shareCsv('outages.csv',csvOut());};
+  $('tAlmWa').onclick=()=>shareText(alarmText(),true);
+  $('tGridWa').onclick=async()=>{if(!ST.goSum)await renderGO();shareText(gridText(),true);};
+  $('tCopy').onclick=()=>{const t=reportText(ST.selDate,ST.dayRec,ST.dayPts);if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>shareText(t,false));else shareText(t,false);};
+}
+
+/* ---------- extra health checks ---------- */
+const _issues0=issues;
+issues=function(rec){const out=_issues0(rec);try{
+  const pan=devDayPanels(rec.devDay);let L=pan.filter(p=>p.day!=null).map(p=>({n:'INV '+(p.inv+1)+' · PV'+(p.j+1),v:p.day}));
+  if(!L.length&&rec.date===todayStr()&&ST.invs.length)ST.invs.forEach((x,i)=>(x.dec.pv||[]).forEach((p,j)=>{if(p.day!=null)L.push({n:'INV '+(i+1)+' · PV'+(j+1),v:p.day});}));
+  if(L.length>=3){const s=L.map(x=>x.v).sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];if(med>0.3)L.forEach(x=>{if(x.v<med*0.85)out.push({c:'warn',t:`${x.n} made ${fmt((1-x.v/med)*100,0)}% less than the other panels`,s:`${fmt(x.v,2)} kWh vs ${fmt(med,2)} kWh typical. Check that panel for shade, dirt or a loose connector.`});});}
+  const open=ALM.filter(a=>a.open);if(open.length&&!out.some(x=>/TSUN (shows an active alarm|alarm)/.test(x.t)))out.push({c:open.some(a=>a.lvl===2)?'bad':'warn',t:`TSUN alarm: ${open[0].name}${open.length>1?' (+'+(open.length-1)+' more)':''}`,s:'See the Alarms card for details.'});
+}catch(e){}return out;};
+
+function renderV3(){try{renderAlm();}catch(e){log('alarms view: '+e.message);}try{renderAllData();}catch(e){log('data view: '+e.message);}renderGO().catch(e=>log('grid view: '+e.message));}
+
+$('goSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.goDays=Number(b.dataset.d);ST.goN=20;localStorage.setItem('ts_godays',ST.goDays);renderGO();});
+$('goLoad').onclick=async()=>{$('goLoad').disabled=true;try{const n=await loadGridDays(ST.goDays,t=>$('goMsg').textContent=t);$('goMsg').textContent=n?'Loaded '+n+' day'+(n>1?'s':'')+'.':'TSUN had no voltage history for those days.';}catch(e){$('goMsg').textContent=e.message;}$('goLoad').disabled=false;renderGO();};
+$('goShare').onclick=async()=>{const b=await gridBlocks();shareImg(repCanvas('Grid and outages',(S.stationName||'')+' · '+(ST.goDays>1?'last '+ST.goDays+' days':ST.selDate),b).toDataURL('image/png'),'grid-'+todayStr()+'.png',gridText());};
+$('goCsv').onclick=async()=>{if(!ST.goOuts)await renderGO();shareCsv('outages.csv',csvOut());};
+$('almRefresh').onclick=async()=>{$('almSum').textContent='Loading from TSUN…';try{await fetchAlarms();}catch(e){toast(e.message);}renderAlm();};
+$('almShareBtn').onclick=()=>shareImg(repCanvas('Alarms','From TSUN · '+(S.stationName||''),alarmBlocks()).toDataURL('image/png'),'alarms-'+todayStr()+'.png',alarmText());
+$('almDays').value=String(S.almDays||90);$('almDays').onchange=async e=>{S.almDays=Number(e.target.value);saveS();$('almSum').textContent='Loading from TSUN…';try{await fetchAlarms();}catch(x){}renderAlm();renderGO();};
+$('allShare').onclick=()=>shareText(allDataText(),false);
 (async function start(){
   applyTheme();await IDB.open();
   if(S.ver!==APP_VER){ /* after an update: look again for anything not found before, and refetch curves */
