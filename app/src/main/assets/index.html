@@ -287,7 +287,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='2.2';
+const APP_VER='2.3';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -572,9 +572,11 @@ function statusInfo(){
   const c=ST.cur;if(!c||c.pac===undefined)return{cls:'',txt:TOK?'Waiting for data':'Not signed in'};
   const now=Date.now();const age=(now-(ST.lastData||ST.lastPoll))/60000;const night=isNight(now);
   const st=(c.status||'').toLowerCase();const pvMax=Math.max(0,...c.pv.map(p=>p.v||0));
-  if(/offline/i.test(c.net)&&!night)return{cls:'bad',txt:'Inverter offline in the cloud'};
+  const net=String(c.net||'').toUpperCase();const sun=sunTimes(todayStr());const low=night||now<sun.rise+60*60000||now>sun.set-30*60000; /* inverters wake up slowly */
+  if(net==='ALL_OFFLINE'&&!low)return{cls:'bad',txt:'All inverters offline'};
+  if(/PART/.test(net)&&!low)return{cls:'warn',txt:'Partially offline: some inverters not reporting'};
   if(age>Number(S.off||45)&&!night)return{cls:'warn',txt:`No new data for ${Math.round(age)} min`};
-  if(night||(st.includes('fault')&&pvMax<25))return{cls:'sleep',txt:'Sleeping (no sun)'+(c.pac?'':'')};
+  if(night||(low&&(c.pac||0)<5)||(st.includes('fault')&&pvMax<25))return{cls:'sleep',txt:(night?'Sleeping (no sun)':'Low light: inverters waking up')+(/PART|ALL_OFF/.test(net)?' · Wi-Fi unit online, inverters off until sunrise':'')};
   if(st.includes('fault'))return{cls:'bad',txt:'Fault reported by the inverter'};
   if(st.includes('normal')||st.includes('run')||(c.pac||0)>0)return{cls:'on',txt:'Producing '+fW(c.pac)};
   return{cls:'warn',txt:c.status||'Standby'};
@@ -768,7 +770,7 @@ function issues(rec){
   const trips=tripWindows(rec);trips.forEach(t=>out.push({c:t.v&&t.v>=(pr.ov1||264)-6?'bad':'warn',t:`Stopped in sunshine ${hm(t.a)}–${hm(t.b)}`,s:(t.v?'Grid was '+fmt(t.v,1)+' V. ':'')+'About '+fmt(t.lost,2)+' kWh lost.'+(t.v&&t.v>=(pr.ov1||264)-6?' Likely an over-voltage trip.':'')}));
   const ds=dayStats(rec,ST.dayPts||[]);const fc=forecastKwh(rec.date);const st=sunTimes(rec.date);
   if((!isToday||Date.now()>st.set)&&fc>1&&ds.kwh!=null&&ds.kwh<fc*0.6)out.push({c:'warn',t:`Low production: ${fmt(ds.kwh/fc*100,0)}% of expected`,s:'Check for dust, shade or a fault if the day was sunny.'});
-  if(isToday&&ST.cloudAlerts)ST.cloudAlerts.filter(a=>a.open&&a.t&&Date.now()-a.t<2*86400000).slice(0,5).forEach(a=>out.push({c:a.c,t:'TSUN alarm: '+a.m,s:(a.t?stampOf(a.t):'')+(a.dev?' · '+a.dev:'')}));
+  if(isToday&&ST.cloudAlerts)ST.cloudAlerts.filter(a=>a.open).slice(0,5).forEach(a=>out.push({c:a.c,t:'TSUN alarm: '+a.m,s:(a.t?stampOf(a.t):'')+(a.dev?' · '+a.dev:'')}));
   if(out.length<=1&&out.every(x=>x.c!=='bad'&&x.c!=='warn'))out.push({c:'good',t:'No issues found',s:''});
   return out;
 }
@@ -1166,7 +1168,7 @@ function findAlerts(j){
   let best=null;const walk=(o,d)=>{if(!o||d>5)return;if(Array.isArray(o)){if(o.length&&typeof o[0]==='object'&&o[0]){const ks=Object.keys(o[0]);const nk=ks.find(k=>/alert.?name|alarm.?name|fault.?name|^name$|content|message|title|desc/i.test(k));const tk=ks.find(k=>/time|date/i.test(k));if(nk&&(!best||o.length>best.list.length))best={list:o,nk,tk};}o.forEach(x=>walk(x,d+1));return;}if(typeof o==='object')Object.values(o).forEach(v=>walk(v,d+1));};
   walk(j,0);if(!best)return null;
   return best.list.slice(0,40).map(r=>{const lv=String(r.level??r.alertLevel??r.alarmLevel??r.grade??'');const st=String(r.status??r.alertStatus??r.state??'');
-    return{t:best.tk?parseTime(r[best.tk]):null,m:String(r[best.nk]),dev:r.deviceSn||r.sn||r.deviceName||'',c:/1|serious|critical|fault|error/i.test(lv)?'bad':'warn',open:!/recover|resolved|closed|1$/i.test(st)};});
+    return{t:best.tk?parseTime(r[best.tk]):null,m:String(r[best.nk]),dev:r.deviceSn||r.sn||r.deviceName||'',c:/^2$|serious|critical|fault|error/i.test(lv)?'bad':/^0$/.test(lv)?'info':'warn',open:/^1$|occur|active/i.test(st)};});
 }
 try{ST.saved=JSON.parse(localStorage.getItem('ts_saved')||'null');}catch(e){}
 try{ST.cloudAlerts=JSON.parse(localStorage.getItem('ts_calerts')||'null');}catch(e){}
