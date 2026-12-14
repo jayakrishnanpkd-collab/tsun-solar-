@@ -287,7 +287,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='2.4';
+const APP_VER='2.5';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -502,13 +502,15 @@ async function poll(manual){
     ST.flow=flow;
     ST.invs=[];
     for(const d of S.devIds){
-      try{const raw=await TS.devData(S.stationId,d.id);const fields=flatten(raw);const dt=pickTime(raw,fields);if(dt)ST.devTime=dt;if(fields.length){DEVINFO[d.id]={fields,t:Date.now(),dt};}
+      try{const raw=await TS.devData(S.stationId,d.id);const fields=flatten(raw);const dt=pickTime(raw,fields);if(dt)ST.devTime=dt;if(fields.length){DEVINFO[d.id]={fields,t:Date.now(),dt,productId:raw&&raw.productId};}
         ST.invs.push({dev:d,fields,dec:decode(fields)});}
       catch(e){if(e instanceof AuthErr)throw e;log('device '+d.id+': '+e.message);const c=DEVINFO[d.id];if(c)ST.invs.push({dev:d,fields:c.fields,dec:decode(c.fields),stale:true});}
     }
     saveDev();
     if(S.devIds[0]&&(!ST.signalAt||Date.now()-ST.signalAt>30*60000)){try{const c=await TS.comm(S.devIds[0].id);const sig=c.map(x=>num(x.signalIntensity)).find(v=>v!=null);ST.signal=sig??null;ST.signalAt=Date.now();}catch(e){if(e instanceof AuthErr)throw e;}}
     await record(today);
+    if(!ST.devHistAt||Date.now()-ST.devHistAt>15*60000){ST.devHistAt=Date.now();loadDevHist(today,true).then(()=>{if(ST.selDate===today)renderAll();}).catch(()=>{});}
+    if(!ST.stAt||Date.now()-ST.stAt>15*60000){ST.stAt=Date.now();try{const L=await TS.stations();const st=L.find(x=>String(x.id??x.stationId)===String(S.stationId));if(st){ST.station=st;ST.stations=L;}}catch(e){if(e instanceof AuthErr)throw e;}}
     if(S.histTpl&&(!ST.curveAt||Date.now()-ST.curveAt>15*60000)){ST.curveAt=Date.now();try{const cs=await cloudCurve(today);if(cs){const rec=await getDay(today);rec.cloud=cs.pts;await putDay(rec);}}catch(e){if(e instanceof AuthErr)throw e;}}
     ST.lastPoll=Date.now();
     if(!ST.weather||Date.now()-ST.wxAt>3600000)loadWeather();
@@ -573,6 +575,7 @@ function statusInfo(){
   const now=Date.now();const age=(now-(ST.lastData||ST.lastPoll))/60000;const night=isNight(now);
   const st=(c.status||'').toLowerCase();const pvMax=Math.max(0,...c.pv.map(p=>p.v||0));
   const net=String(c.net||'').toUpperCase();const sun=sunTimes(todayStr());const low=night||now<sun.rise+60*60000||now>sun.set-30*60000; /* inverters wake up slowly */
+  if(net==='NO_DEVICE')return{cls:'warn',txt:'No device connected to this plant yet'};
   if(net==='ALL_OFFLINE'&&!low)return{cls:'bad',txt:'All inverters offline'};
   if(/PART/.test(net)&&!low)return{cls:'warn',txt:'Partially offline: some inverters not reporting'};
   if(age>Number(S.off||45)&&!night)return{cls:'warn',txt:`No new data for ${Math.round(age)} min`};
@@ -670,12 +673,12 @@ function renderHero(rec,pts,r){
 }
 /* ---------- panels ---------- */
 function renderPanels(r,rec){
-  let pvs=r.pv||[];if(!pvs.length&&rec.devDay)pvs=devDayPanels(rec.devDay).map(p=>({day:p.day,inv:p.inv,j:p.j,p:null,v:null,i:null}));const isToday=rec.date===todayStr();
+  let pvs=r.pv||[];const pastView=rec.date!==todayStr()&&PLAY==null;if(pastView&&rec.devDay&&devDayPanels(rec.devDay).length)pvs=[];if(!pvs.length&&rec.devDay)pvs=devDayPanels(rec.devDay).map(p=>({day:p.day,inv:p.inv,j:p.j,p:null,v:null,i:null}));const isToday=rec.date===todayStr();
   const life=isToday&&PLAY==null?(ST.cur.pv||[]).map(p=>p.tot):[];
   const panelSvg=`<svg class="panel" viewBox="0 0 84 70"><path d="M8 6h68l8 58H0z" fill="#fff"/><path d="M28 6l-6 58M56 6l6 58M4 26h76M2 45h80" stroke="rgba(0,0,0,.35)" stroke-width="2"/></svg>`;
   $('pvCards').innerHTML=pvs.length?pvs.map((p,i)=>`<div class="pv c${(p.inv??i)%4}">${(p.p||0)>5?'<div class="shine"></div>':''}${panelSvg}
-     <div class="t">${p.inv!=null&&S.devIds.length>1?`INVERTER ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`}</div><div class="w">${p.p!=null?fW(p.p):fmt(p.day,2)+' kWh'}</div><div class="va">${p.v!=null?fmt(p.v,1)+' V · '+fmt(p.i,2)+' A':'day total from TSUN'}</div>
-     <div class="kwh">${isToday?'Today':'That day'} <b>${fmt(p.day,2)}</b> kWh</div>${life[i]!=null?`<div class="va" style="opacity:.8">Lifetime ${fmt(life[i],0)} kWh</div>`:''}</div>`).join(''):'<div class="empty">No panel readings yet.</div>';
+     <div class="t">${p.inv!=null&&S.devIds.length>1?`INVERTER ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`}</div><div class="w">${p.p!=null&&!pastView?fW(p.p):fmt(p.day,2)+' kWh'}</div><div class="va">${p.p!=null&&!pastView?(p.v!=null?fmt(p.v,1)+' V':'')+(p.i!=null?' · '+fmt(p.i,2)+' A':''):(pastView?'day total from TSUN':'')}</div>
+     ${pastView?'':`<div class="kwh">${isToday?'Today':'That day'} <b>${fmt(p.day,2)}</b> kWh</div>`}${life[i]!=null?`<div class="va" style="opacity:.8">Lifetime ${fmt(life[i],0)} kWh</div>`:''}</div>`).join(''):'<div class="empty">No panel readings yet.</div>';
   let issue='';
   if(pvs.length>=2){const d=pvs.map(p=>p.day||0);const mx=Math.max(...d),mn=Math.min(...d);const gap=mx>0.3?(mx-mn)/mx*100:0;
     const vs=pvs.map(p=>p.v||0);
@@ -773,8 +776,9 @@ function issues(rec){
   const trips=tripWindows(rec);trips.forEach(t=>out.push({c:gridBad(t.v)?'bad':'info',t:gridBad(t.v)?`Grid fault ${hm(t.a)}–${hm(t.b)}: ${fmt(t.v,1)} V`:`No output ${hm(t.a)}–${hm(t.b)}`,s:(gridBad(t.v)?'Output stopped because the grid was out of range. ':(t.v?'Grid was normal ('+fmt(t.v,1)+' V). ':''))+'About '+fmt(t.lost,2)+' kWh lost.'}));
   const ds=dayStats(rec,ST.dayPts||[]);const fc=forecastKwh(rec.date);const st=sunTimes(rec.date);
   if((!isToday||Date.now()>st.set)&&fc>1&&ds.kwh!=null&&ds.kwh<fc*0.6)out.push({c:'warn',t:`Low production: ${fmt(ds.kwh/fc*100,0)}% of expected`,s:'Check for dust, shade or a fault if the day was sunny.'});
+  const ws=String((ST.station||{}).businessWarningStatus||'').toUpperCase();if(isToday&&ws==='ALERTING'&&!(ST.cloudAlerts||[]).some(a=>a.open))out.push({c:'warn',t:'TSUN shows an active alarm',s:'Open the TSUN Smart app → Alerts for details.'});
   if(isToday&&ST.cloudAlerts)ST.cloudAlerts.filter(a=>a.open).slice(0,5).forEach(a=>out.push({c:a.c,t:'TSUN alarm: '+a.m,s:(a.t?stampOf(a.t):'')+(a.dev?' · '+a.dev:'')}));
-  if(out.length<=1&&out.every(x=>x.c!=='bad'&&x.c!=='warn'))out.push({c:'good',t:'No issues found',s:''});
+  if(out.length<=1&&out.every(x=>x.c!=='bad'&&x.c!=='warn'))out.push({c:'good',t:ws==='NORMAL'?'No alerts (same as TSUN)':'No issues found',s:''});
   return out;
 }
 function renderAlarms(rec){
@@ -1086,12 +1090,96 @@ async function diagnostics(){
     await grab('history year','GET',`/station-s/station/statistic/history/year/${S.stationId}?year=${d.getFullYear()}`);
     await grab('energy saved','GET',`/station-s/station/statistic/energy-saved/${S.stationId}`);
     await grab('device day','GET',`/station-s/station/statistic/layout/device/day/${S.stationId}?year=${d.getFullYear()}&month=${d.getMonth()+1}&day=${d.getDate()}`);
+    if(S.devIds[0]){const pid=(DEVINFO[S.devIds[0].id]||{}).productId||'0_1097_15';await grab('param list','POST','/device-s/device-monitor/param-list',{productId:pid,queryType:1,language:'en'});
+      const ps=await paramList(pid);await grab('device history yesterday','POST','/device-s/device-monitor/v2/history-data',{deviceId:String(S.devIds[0].id),startDay:y,endDay:y,showParams:ps.map(p=>p.sn),language:'en'});}
     if(S.devIds[0]){await grab('device data','POST','/device-s/device-monitor/current-data',{language:'en',siteId:String(S.stationId),deviceId:String(S.devIds[0].id),needRealTimeDataFlag:true,tag:'version'});}
     if(!DIAG.length){ST.swagger=undefined;await loadSwagger();await tryTemplates(staticDayTemplates(),y,j=>null,'probe');}}
   await loadSwagger();if(ST.swagger){alertBodyFromSchema(ST.swagger);const op=ST.swagger.paths['/station-s/station/alert/list'];out.alertOp=op||null;const pr=op&&op.post&&(op.post.parameters||[]).find(x=>x.in==='body');const ref=pr&&pr.schema&&pr.schema.$ref;if(ref)out.alertSchema=ST.swagger.defs[ref.split('/').pop()]||ref;}
   out.probes=DIAG.slice(-120);out.swaggerPaths=(ST.swaggerList||[]).slice(0,400);if(ST.swagger){out.swaggerOps={};Object.entries(ST.swagger.paths).forEach(([p,o])=>{if(/statistic|history|alert|analysis|chart/i.test(p))out.swaggerOps[p]=Object.fromEntries(Object.entries(o).map(([m,x])=>[m,{summary:x.summary,params:(x.parameters||[]).map(q=>q.in+':'+q.name)}]));});}out.log=LOG.slice(-150);
   const txt=JSON.stringify(out,null,1).replace(/"(SN\d*|deviceSn|sn|serialNumber)"\s*:\s*"[^"]*"/g,'"$1":"***"');
   dl('tsun-diagnostics-'+todayStr()+'.json',txt,'application/json');
+}
+
+/* ================= per-inverter history, as the TSUN Smart app does it (v2.5) =================
+   POST /device-s/device-monitor/param-list   {productId, queryType:1, language}
+   POST /device-s/device-monitor/v2/history-data {deviceId, startDay, endDay, showParams, language} */
+const WANT=[/AC.?Power|^P_?AC|AC_P/i,/AC.?Voltage|^U_?AC|AC_V|GRID_V/i,/frequency|^F_?AC|FREQ/i,/temperature|TEMP/i,/DC.?Power.?PV\d|DC_P_PV\d|PV\d.?Power/i,/DC.?Voltage.?PV\d|DC_V_PV\d/i,/DC.?Current.?PV\d|DC_C_PV\d|DC_I_PV\d/i];
+async function paramList(productId){
+  ST.params=ST.params||{};if(ST.params[productId])return ST.params[productId];
+  try{const r=await apiRaw('POST','/device-s/device-monitor/param-list',{productId,queryType:1,language:'en'});ST.paramRaw=r.text.slice(0,4000);
+    const out=[];const walk=(o,d)=>{if(!o||d>6)return;if(Array.isArray(o)){o.forEach(x=>walk(x,d+1));return;}if(typeof o==='object'){const sn=o.storageName||o.paramKey||o.key||o.code;const nm=o.name||o.paramName||o.label||o.key;
+      if(typeof sn==='string'&&(typeof nm==='string'||typeof sn==='string')&&!o.paramCategoryList){out.push({sn,nm:String(nm||sn),def:!!(o.isDefault||o.isSelected)});}
+      Object.values(o).forEach(v=>{if(v&&typeof v==='object')walk(v,d+1);});}};walk(r.j,0);
+    const pick=out.filter(p=>WANT.some(re=>re.test(p.sn)||re.test(p.nm)));
+    log('Param list '+productId+': '+out.length+' params, using '+pick.map(p=>p.sn).join(','));
+    ST.params[productId]=pick.length?pick:out.filter(p=>p.def);return ST.params[productId];}
+  catch(e){if(e instanceof AuthErr)throw e;return[];}
+}
+/* turn any of the usual answer shapes into {param: [[t,v],...]} */
+function parseDevHist(j,date,names){
+  const base=parseYmd(date).getTime();const out={};const nameOf=k=>{const p=(names||[]).find(x=>x.sn===k||x.nm===k);return p?p.sn:k;};
+  const tOf=v=>{if(v==null)return null;if(typeof v==='number')return v>1e12?v:v>1e9?v*1000:null;const s=String(v);let m=s.match(/^(\d{1,2}):(\d{2})/);if(m)return base+(+m[1]*60+ +m[2])*60000;const t=parseTime(s);return t;};
+  const add=(k,t,v)=>{v=num(v);if(t==null||v==null)return;(out[nameOf(k)]=out[nameOf(k)]||[]).push([t,v]);};
+  const walk=(o,d)=>{if(!o||d>7)return;
+    if(Array.isArray(o)){
+      if(o.length&&o[0]&&typeof o[0]==='object'&&!Array.isArray(o[0])){const ks=Object.keys(o[0]);const tk=ks.find(k=>/^(time|dateTime|collectTime|collectionTime|timeStamp|timestamp|date|x)$/i.test(k));
+        const vk=ks.find(k=>/^(value|val|v|y|data)$/i.test(k));const nk=ks.find(k=>/^(storageName|paramKey|name|paramName|key|code)$/i.test(k));
+        const lk=ks.find(k=>Array.isArray(o[0][k])&&o[0][k].length>2);
+        if(nk&&lk){o.forEach(s=>{const k=s[nk];const L=s[lk];const xs=s.time||s.times||s.xAxis||s.xData;L.forEach((p,i)=>{if(p&&typeof p==='object')add(k,tOf(p.time??p.x??p.timeStamp??p.collectionTime??p.dateTime),p.value??p.y??p.val);else if(xs)add(k,tOf(xs[i]),p);});});return;}
+        if(tk&&vk&&nk){o.forEach(r=>add(r[nk],tOf(r[tk]),r[vk]));return;}
+        if(tk){o.forEach(r=>{const t=tOf(r[tk]);Object.keys(r).forEach(k=>{if(k!==tk&&typeof r[k]!=='object')add(k,t,r[k]);});});return;}}
+      o.forEach(x=>walk(x,d+1));return;}
+    if(typeof o==='object'){const ks=Object.keys(o);const xk=ks.find(k=>/^(xAxis|xData|times|timeList|dateList|x)$/i.test(k)&&Array.isArray(o[k]));
+      if(xk){ks.forEach(k=>{if(k!==xk&&Array.isArray(o[k])&&o[k].length===o[xk].length)o[k].forEach((v,i)=>add(k,tOf(o[xk][i]),v));});
+        const sk=ks.find(k=>/series|lines|dataList/i.test(k)&&Array.isArray(o[k]));if(sk)o[sk].forEach(s=>{const k=s.storageName||s.name||s.key;(s.data||s.values||[]).forEach((v,i)=>add(k,tOf(o[xk][i]),typeof v==='object'?v.value:v));});return;}
+      ks.forEach(k=>walk(o[k],d+1));}};
+  walk(j,0);
+  Object.keys(out).forEach(k=>{out[k]=out[k].filter(p=>ymd(new Date(p[0]))===date).sort((a,b)=>a[0]-b[0]);if(out[k].length<2)delete out[k];});
+  return out;
+}
+const firstKey=(h,re)=>Object.keys(h).find(k=>re.test(k));
+async function devHistDay(date){
+  if(!S.stationId||!S.devIds.length)return null;const per=[];
+  for(const d of S.devIds){
+    const info=DEVINFO[d.id];const productId=(info&&info.productId)||d.productId||'0_1097_15';
+    const ps=await paramList(productId);
+    try{const r=await apiRaw('POST','/device-s/device-monitor/v2/history-data',{deviceId:String(d.id),startDay:date,endDay:date,showParams:ps.map(p=>p.sn),language:'en'});
+      if(!ST.devHistRaw)ST.devHistRaw=r.text.slice(0,6000);
+      if(r.status!==200||!r.j){log('Device history '+d.id+': HTTP '+r.status+' '+r.msg);per.push(null);continue;}
+      const h=parseDevHist(r.j,date,ps);const n=Object.keys(h).length;
+      if(!n)log('Device history '+d.id+' '+date+': no series found; keys '+Object.keys(r.j.data&&typeof r.j.data==='object'?r.j.data:r.j).slice(0,10).join(','));
+      per.push(n?h:null);}
+    catch(e){if(e instanceof AuthErr)throw e;per.push(null);}
+  }
+  if(!per.some(Boolean))return null;
+  /* build 5-minute samples for the whole plant, panels in inverter order */
+  const bucket=t=>Math.round(t/300000)*300000;const times=new Set();per.forEach(h=>h&&Object.values(h).forEach(L=>L.forEach(p=>times.add(bucket(p[0])))));
+  const at=(L,t)=>{if(!L)return null;let b=null;for(const p of L){if(Math.abs(p[0]-t)<=150000){b=p[1];break;}}return b;};
+  const T=[...times].sort((a,b)=>a-b);let e=0,prev=null;const eP={};
+  const samples=T.map(t=>{let pac=0,anyP=false,vs=[],fs=[],tcs=[];const pv=[];
+    per.forEach((h,k)=>{if(!h)return;const P=at(h[firstKey(h,WANT[0])],t);if(P!=null){pac+=P;anyP=true;}
+      const v=at(h[firstKey(h,WANT[1])],t);if(v!=null)vs.push(v);const f=at(h[firstKey(h,WANT[2])],t);if(f!=null)fs.push(f);const tc=at(h[firstKey(h,WANT[3])],t);if(tc!=null)tcs.push(tc);
+      for(let i=1;i<=6;i++){const pk=Object.keys(h).find(x=>new RegExp(`(DC.?Power.?PV${i}|DC_P_PV${i}|PV${i}.?Power)\\b`,'i').test(x));if(!pk&&i>2)break;
+        const vk=Object.keys(h).find(x=>new RegExp(`(DC.?Voltage.?PV${i}|DC_V_PV${i})\\b`,'i').test(x));const ck=Object.keys(h).find(x=>new RegExp(`(DC.?Current.?PV${i}|DC_[CI]_PV${i})\\b`,'i').test(x));
+        if(pk||vk)pv.push([at(h[vk],t),at(h[ck],t),at(h[pk],t),null,k,i-1]);}});
+    if(!anyP){const s=pv.reduce((a,x)=>a+(x[2]||0),0);if(s>0){pac=s*0.96;anyP=true;}}
+    if(prev&&anyP){const dt=(t-prev.t)/3600000;if(dt<0.6)e+=(pac+prev.p)/2*dt/1000;}
+    pv.forEach(x=>{const key=x[4]+'-'+x[5];const last=prev&&prev.pv.find(y=>y[4]===x[4]&&y[5]===x[5]);if(last&&x[2]!=null&&last[2]!=null){const dt=(t-prev.t)/3600000;if(dt<0.6)eP[key]=(eP[key]||0)+(x[2]+last[2])/2*dt/1000;}x[3]=+(eP[key]||0).toFixed(3);});
+    const o={t,p:anyP?Math.round(pac):null,e:+e.toFixed(2),v:vs.length?+(vs.reduce((a,b)=>a+b,0)/vs.length).toFixed(1):null,f:fs.length?fs[0]:null,tc:tcs.length?Math.max(...tcs):null,st:'',pv,src:'tsun'};prev=o;return o;});
+  /* each panel's running kWh, scaled to TSUN's own day totals when known */
+  const tot=dayKwh(date);if(tot&&e>0)samples.forEach(s=>{s.e=+(s.e*tot/e).toFixed(2);});
+  const rec0=await getDay(date);const pan=devDayPanels(rec0.devDay);if(pan.length)samples.forEach(s=>s.pv.forEach(x=>{const P=pan.find(q=>q.inv===x[4]&&q.j===x[5]);const fin=eP[x[4]+'-'+x[5]];if(P&&P.day!=null&&fin>0)x[3]=+(x[3]*P.day/fin).toFixed(2);}));
+  log('Device history '+date+': '+samples.length+' points from '+per.filter(Boolean).length+' inverters');
+  return samples;
+}
+/* past day: use TSUN device history when the app has no readings of its own */
+async function loadDevHist(date,force){
+  const rec=await getDay(date);if(!force&&rec.devHistAt&&(date<todayStr()||Date.now()-rec.devHistAt<15*60000))return rec;
+  const own=(rec.samples||[]).filter(s=>s.src!=='tsun');
+  const s=await devHistDay(date).catch(e=>{if(e instanceof AuthErr)throw e;return null;});
+  rec.devHistAt=Date.now();
+  if(s&&s.length){const ownB=new Set(own.map(x=>Math.round(x.t/300000)));rec.samples=[...own,...s.filter(x=>!ownB.has(Math.round(x.t/300000)))].sort((a,b)=>a.t-b.t);}
+  await putDay(rec);return rec;
 }
 
 /* ================= v1.2 additions ================= */
@@ -1289,6 +1377,7 @@ function setDate(d){if(d>todayStr())d=todayStr();if(PLAY!=null||playT)stopPlay()
   if(d!==todayStr()&&S.stationId)getDay(d).then(async rec=>{let ch=false;const need=!rec.cloud||!rec.cloud.length||!rec.devDay;if(need&&ST.selDate===d)$('curveNote').textContent='loading from TSUN…';
     if(!rec.cloud||!rec.cloud.length||!DAILY[d]||DAILY[d].src!=='tsun'){try{const s=await cloudCurve(d);if(s){rec=await getDay(d);rec.cloud=s.pts;ch=true;}}catch(e){}}
     if(!rec.devDay){const dd=await devDay(d).catch(()=>null);if(dd){rec.devDay=dd;ch=true;}}
+    if(ch)await putDay(rec);ch=false;if(!rec.devHistAt||!(rec.samples||[]).length){if(ST.selDate===d)$('curveNote').textContent='loading inverter history…';try{rec=await loadDevHist(d);}catch(e){}}
     if(ch){await putDay(rec);}if(ST.selDate===d)renderAll();});}
 $('dPrev').onclick=()=>setDate(addDays(ST.selDate,-1));$('dNext').onclick=()=>setDate(addDays(ST.selDate,1));$('dToday').onclick=()=>setDate(todayStr());
 $('dSel').onchange=e=>{if(e.target.value)setDate(e.target.value);};
