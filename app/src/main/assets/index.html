@@ -16,6 +16,7 @@
   color-scheme:dark}
 :root[data-theme="light"]{--bg:#f3f4fb;--bg2:#e9ebf7;--card:#ffffff;--card2:#f1f2fb;--ink:#151833;--ink-2:#40456e;--ink-3:#7a7fa3;--line:#dde0f0;--grid:#eceef8;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,rgba(255,150,40,.16),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(90,90,255,.14),transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.4;padding:0 12px 40px}
 .wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 button,select,input,textarea{font:inherit;color:inherit}
@@ -286,7 +287,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='2.1';
+const APP_VER='2.2';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
