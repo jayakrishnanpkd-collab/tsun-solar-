@@ -286,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='2.0';
+const APP_VER='2.1';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1172,12 +1172,13 @@ try{ST.cloudAlerts=JSON.parse(localStorage.getItem('ts_calerts')||'null');}catch
 let fetching=false;ST.fetchRun=0;
 async function autoFetch(force){
   if(fetching||!S.stationId)return;
-  const run=++ST.fetchRun;const wd=setTimeout(()=>{if(ST.fetchRun===run){$('fetchBar').hidden=true;fetching=false;log('Loading took over 90 s; it continues quietly.');}},90000);
-  try{await autoFetchInner(force,run);}finally{clearTimeout(wd);}
+  const run=++ST.fetchRun;ST.fetchT0=Date.now();const quiet=setTimeout(()=>{if(ST.fetchRun===run){$('fetchBar').hidden=true;log('Loading is slow ('+$('fetchTxt').textContent+'); continuing in the background.');}},20000);
+  const wd=setTimeout(()=>{if(ST.fetchRun===run){fetching=false;$('histNote').textContent='';log('Loading stopped after 90 s at: '+$('fetchTxt').textContent);}},90000);
+  try{await autoFetchInner(force,run);}finally{clearTimeout(wd);clearTimeout(quiet);if(ST.fetchRun===run)$('histNote').textContent='';}
 }
 async function autoFetchInner(force,run){
   fetching=true;const bar=$('fetchBar'),txt=$('fetchTxt');bar.hidden=false;
-  const say=t=>{txt.textContent=t;};const sum={curve:0,days:0,totals:0,alarms:0};
+  const say=t=>{txt.textContent=t+' · v'+APP_VER;$('histNote').textContent=t;log('Step: '+t+' ('+Math.round((Date.now()-ST.fetchT0)/1000)+' s)');};const sum={curve:0,days:0,totals:0,alarms:0};
   try{
     say('Checking what the TSUN cloud offers…');const al=await cloudAlerts();sum.alarms=al?al.length:0;
     say('Loading today\'s curve…');const today=todayStr();
