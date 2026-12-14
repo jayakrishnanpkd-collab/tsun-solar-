@@ -246,6 +246,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
       <label class="kwp"><span class="hint">Number of panels</span><input class="fld" type="number" id="sPanels" inputmode="numeric"></label>
       <label class="kwp"><span class="hint">Unit price ₹</span><input class="fld" type="number" id="sTariff" inputmode="decimal" step="0.01"></label>
     </div>
+    <div class="hint" id="sizeNote" style="margin:2px 0 6px"></div><button class="btn ghost" id="sizeReset" hidden>Use size from TSUN</button>
     <div class="lab" style="margin-top:10px">Location</div>
     <div class="bar" style="margin:6px 0"><input class="fld" id="geoQ" placeholder="Town, village or address" style="flex:1 1 200px"><button class="btn sm" id="geoGo">Search</button></div>
     <div class="hint" id="geoNow"></div>
@@ -287,7 +288,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='2.5';
+const APP_VER='2.6';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -529,7 +530,7 @@ function combined(){
   let pac=sum('pac');const fl=ST.flow||{};
   const gp=num(fl.generationPower);if(pac==null&&gp!=null)pac=gp<50&&(d0.rated||1000)>=300&&gp>0&&gp<(d0.rated||1000)/1000*1.3?gp*1000:gp;
   let eday=sum('eday');const gv=num(fl.generationValue??fl.generationToday);if(eday==null&&gv!=null)eday=gv;
-  const pvday=pv.reduce((a,p)=>a+(p.day||0),0);if(pv.length&&!S.kwpManual&&S.pvInputs!==pv.length){S.pvInputs=pv.length;S.panels=pv.length;saveS();}
+  const pvday=pv.reduce((a,p)=>a+(p.day||0),0);if(pv.length&&S.pvInputs!==pv.length){S.pvInputs=pv.length;syncSize();saveS();}
   return{pac,eday,pvday:pvday||null,etot:sum('etot'),vac:d0.vac,iac:sum('iac'),freq:d0.freq,temp:Math.max(...invs.map(x=>x.dec.temp??-99))>-99?Math.max(...invs.map(x=>x.dec.temp??-99)):null,
     pv,status:d0.status,rated:sum('rated'),signal:ST.signal,
     upd:num(fl.lastUpdateTime)?num(fl.lastUpdateTime)*1000:null,net:fl.networkStatus||''};
@@ -549,7 +550,12 @@ async function record(date){
 }
 
 /* ================= weather, sun, expected output ================= */
-const kWp=()=>{if(!S.kwpManual&&S.stationKwp)return S.stationKwp;const n=S.kwpManual?Number(S.panels):(S.pvInputs||Number(S.panels));return(Number(S.panelW)||0)*(n||0)/1000||1;};
+const kWp=()=>{if(!S.kwpManual&&S.stationKwp)return S.stationKwp;return(Number(S.panelW)||0)*(Number(S.panels)||0)/1000||S.stationKwp||1;};
+/* plant size: read from TSUN (installedCapacity + number of PV inputs), user can override in Settings */
+function syncSize(){if(S.kwpManual)return;const n=S.pvInputs||Number(S.panels)||0;if(n)S.panels=n;if(S.stationKwp&&n)S.panelW=Math.round(S.stationKwp*1000/n);}
+function sizeNote(){const e=$('sizeNote');if(!e)return;const t=S.stationKwp?fmt(S.stationKwp,2)+' kWp':null;
+  if(S.kwpManual){e.textContent='Your setting: '+S.panels+' × '+S.panelW+' W = '+fmt(kWp(),2)+' kWp'+(t?' (TSUN says '+t+')':'');$('sizeReset').hidden=!S.stationKwp;}
+  else{e.textContent=t?'From TSUN: '+t+' · '+S.panels+' panels of about '+S.panelW+' W. Change the fields above to correct it.':'Plant size not read from TSUN yet.';$('sizeReset').hidden=true;}}
 const ratedW=()=>ST.cur.rated||(ST.invs[0]&&ST.invs[0].dec.rated)||null;
 async function loadWeather(){
   const u=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&hourly=global_tilted_irradiance,temperature_2m,cloud_cover&current=temperature_2m,weather_code,cloud_cover,is_day&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&tilt=${S.tilt}&azimuth=${S.az}&past_days=60&forecast_days=3&timezone=auto&timeformat=unixtime`;
@@ -791,7 +797,7 @@ function renderAlarms(rec){
 }
 function renderSettings(){
   const set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v??'';};
-  set('sPanelW',S.panelW);set('sPanels',S.panels);set('sTariff',S.tariff);set('sLat',S.lat);set('sLon',S.lon);set('sVwarn',S.vWarn);set('sGHi',S.gHi);set('sGLo',S.gLo);set('sEvery',S.every);
+  sizeNote();set('sPanelW',S.panelW);set('sPanels',S.panels);set('sTariff',S.tariff);set('sLat',S.lat);set('sLon',S.lon);set('sVwarn',S.vWarn);set('sGHi',S.gHi);set('sGLo',S.gLo);set('sEvery',S.every);
   $('sNotify').checked=!!S.notify;$('sEvening').checked=!!S.evening;$('sBg').checked=!!S.bg;
   $('themeSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===(S.theme==='light'?'light':'dark')));
   $('acctTxt').textContent=S.user?S.user:'Not signed in';$('geoNow').textContent=S.place?'📍 '+S.place:(S.latSet?'📍 '+S.lat+', '+S.lon:'No location set yet');$('verNote').textContent='v'+APP_VER;
@@ -1206,7 +1212,7 @@ function applyStationMeta(st){
   const lat=num(g('locationLat','latitude','lat','plantLatitude')),lon=num(g('locationLng','locationLon','longitude','lng','lon','plantLongitude'));
   if(lat&&lon&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&!S.latManual){if(S.lat!==lat||S.lon!==lon){S.lat=+lat.toFixed(4);S.lon=+lon.toFixed(4);S.latSet=true;ST.wxAt=0;}}
   const cap=num(g('installedCapacity','installCapacity','capacity','totalCapacity','pvCapacity'));
-  if(cap&&!S.kwpManual){const kw=cap>100?cap/1000:cap;if(kw>0.1&&kw<1000){S.stationKwp=kw;}}
+  if(cap){const kw=cap>100?cap/1000:cap;if(kw>0.1&&kw<1000){S.stationKwp=kw;syncSize();}}
   const addr=g('locationAddress','address','detailAddress','location','fullAddress');if(addr&&typeof addr==='string')S.stationAddr=addr;
   const ct=parseTime(g('startOperatingTime','gridConnectionTime','installTime','createTime','createdTime','buildTime'));if(ct&&!S.install)S.install=ymd(new Date(ct));
   const tariff=num(g('electricityPrice','price','unitPrice','tariff'));if(tariff&&tariff>0&&tariff<50&&!S.tariffManual)S.tariff=tariff;
@@ -1365,7 +1371,7 @@ function renderWeather(){
 /* ---------- device and plant ---------- */
 function renderDevice(){
   const inv=ST.invs[0];const d=inv?inv.dec:null;const c=DEVINFO[(S.devIds[0]||{}).id];const f=c?c.fields:[];const fv=re=>{const x=fget(f,re);return x?x.value+(x.unit?' '+x.unit:''):'';};
-  const rows=[['Plant',S.stationName],['Location',S.place||S.stationAddr||(S.latSet?S.lat+', '+S.lon:'')],['Array',fmt(kWp(),2)+' kWp'+(S.stationKwp?' (from TSUN)':'')],['Installed',S.install?parseYmd(S.install).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):''],
+  const rows=[['Plant',S.stationName],['Location',S.place||S.stationAddr||(S.latSet?S.lat+', '+S.lon:'')],['Array',fmt(kWp(),2)+' kWp'+(S.kwpManual?' ('+S.panels+' × '+S.panelW+' W, your setting)':(S.stationKwp?' (from TSUN)':''))],['Installed',S.install?parseYmd(S.install).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):''],
     ['Model',d?d.model:''],['Serial',d?d.sn:''],['Rated',d&&d.rated?fW(d.rated):''],['Firmware',[fv(/DSP.?Version/i),fv(/Protocol.?Version/i)].filter(Boolean).join(' / ')],['Grid code',fv(/Compliance/i)],['Wi-Fi signal',ST.cur.signal!=null?ST.cur.signal+(ST.cur.signal<=0?' dBm':'%'):''],
     ['Inverters',String(S.devIds.length||'')],['Data time',stampOf(ST.dataTime||(c&&c.dt))],['Checked',ST.lastPoll?hm(ST.lastPoll):'']].filter(r=>r[1]);
   $('devInfo').innerHTML=rows.map(r=>`<span>${r[0]}</span><b>${esc(r[1])}</b>`).join('');
@@ -1393,13 +1399,14 @@ $('histFetch').onclick=async()=>{if(!S.stationId)return;$('histFetch').disabled=
     if(got)toast(got+' days loaded from TSUN');}catch(e){toast(e.message);}$('histNote').textContent='';$('histFetch').disabled=false;renderHist();};
 $('themeSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.theme=b.dataset.k;saveS();applyTheme();renderAll();};
 function applyTheme(){if(S.theme==='light')document.documentElement.setAttribute('data-theme','light');else document.documentElement.removeAttribute('data-theme');}
-[['sPanelW','panelW'],['sPanels','panels'],['sTariff','tariff'],['sLat','lat'],['sLon','lon'],['sVwarn','vWarn'],['sGHi','gHi'],['sGLo','gLo']].forEach(([id,k])=>{$(id).onchange=e=>{S[k]=Number(e.target.value);if(k==='panelW'||k==='panels')S.kwpManual=true;if(k==='tariff')S.tariffManual=true;if(k==='lat'||k==='lon'){S.latManual=true;S.place='';}if(k==='lat'||k==='lon'){S.latSet=true;loadWeather();}saveS();renderAll();};});
+[['sPanelW','panelW'],['sPanels','panels'],['sTariff','tariff'],['sLat','lat'],['sLon','lon'],['sVwarn','vWarn'],['sGHi','gHi'],['sGLo','gLo']].forEach(([id,k])=>{$(id).onchange=e=>{S[k]=Number(e.target.value);if(k==='panelW'||k==='panels'){S.kwpManual=true;saveS();sizeNote();try{renderAll()}catch(e){}}if(k==='tariff')S.tariffManual=true;if(k==='lat'||k==='lon'){S.latManual=true;S.place='';}if(k==='lat'||k==='lon'){S.latSet=true;loadWeather();}saveS();renderAll();};});
 $('sEvery').onchange=e=>{S.every=Number(e.target.value);saveS();schedule();};
 $('sNotify').onchange=e=>{S.notify=e.target.checked;saveS();};$('sEvening').onchange=e=>{S.evening=e.target.checked;saveS();};
 $('sBg').onchange=e=>{S.bg=e.target.checked;saveS();if(NB&&NB.keepAlive)NB.keepAlive(S.bg);if(S.bg&&NB&&NB.batteryExempt)NB.batteryExempt();};
 $('sGeo').onclick=()=>{if(!navigator.geolocation){toast('Location not available');return;}toast('Finding location…');navigator.geolocation.getCurrentPosition(p=>{S.lat=+p.coords.latitude.toFixed(4);S.lon=+p.coords.longitude.toFixed(4);S.latSet=true;saveS();loadWeather();renderSettings();toast('Location set');},e=>toast('Location refused'),{timeout:15000});};
 $('cSettings').addEventListener('toggle',()=>{if($('cSettings').open)$('log').textContent=LOG.join('\n');});
 $('logShare').onclick=()=>shareText('TSUN Solar '+APP_VER+'\n'+LOG.join('\n'),false);
+$('sizeReset').onclick=()=>{S.kwpManual=false;syncSize();saveS();sizeNote();['sPanelW','sPanels'].forEach(i=>$(i).value=S[i==='sPanelW'?'panelW':'panels']);toast('Using plant size from TSUN');try{renderAll()}catch(e){}};
 $('diagBtn').onclick=()=>diagnostics().catch(e=>toast(e.message));
 $('probeBtn').onclick=async()=>{S.histTpl=KNOWN.day;S.monTpl=KNOWN.month;S.alTpl=KNOWN.alarm;S.monthsDone=[];S.autoAt=0;saveS();toast('Reloading history from TSUN…');autoFetch(true);};
 $('fetchBar').onclick=()=>{$('fetchBar').hidden=true;};
