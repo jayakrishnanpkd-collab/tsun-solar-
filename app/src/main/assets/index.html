@@ -215,6 +215,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
   <div class="gts" id="goTiles"></div>
   <div id="goChart"></div><div class="hint" id="goCap"></div>
   <div class="chips" id="goKinds" style="margin-top:8px"></div>
+  <details class="set" style="margin:4px 0"><summary class="lab">Limits in use <span class="hint" id="goLimSrc"></span> ▾</summary><div class="dv" id="goLim" style="margin-top:6px"></div></details>
   <button class="btn sm" id="goLoad" hidden></button><div class="hint" id="goMsg"></div>
   <details class="set" open style="margin-top:6px"><summary class="lab">Outage list ▾</summary><div id="goList" style="margin-top:8px"></div></details>
   <div class="bar" style="margin-top:8px"><button class="btn sm" id="goShare">Share grid report</button><button class="btn sm" id="goCsv">Outages CSV</button></div>
@@ -304,8 +305,11 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
     <label class="ck"><input type="checkbox" id="sNotify"> Phone notifications for alarms</label>
     <label class="ck"><input type="checkbox" id="sEvening"> Daily report at sunset</label>
     <label class="ck"><input type="checkbox" id="sBg"> Keep running in the background (records the full day)</label>
+    <div class="lab" style="margin-top:12px">Grid limits</div>
+    <label class="ck"><input type="checkbox" id="sLimTsun"> Use the protection limits set in the inverters (read from TSUN)</label>
+    <div class="dv" id="limTbl" style="margin:6px 0"></div>
     <div class="row2">
-      <label class="kwp"><span class="hint">Fault above grid V</span><input class="fld" type="number" id="sGHi" inputmode="decimal"></label><label class="kwp"><span class="hint">Fault below grid V</span><input class="fld" type="number" id="sGLo" inputmode="decimal"></label><label class="kwp"><span class="hint">Warn above grid V</span><input class="fld" type="number" id="sVwarn" inputmode="decimal"></label>
+      <label class="kwp"><span class="hint">Trip above grid V</span><input class="fld" type="number" id="sGHi" inputmode="decimal"></label><label class="kwp"><span class="hint">Trip below grid V</span><input class="fld" type="number" id="sGLo" inputmode="decimal"></label><label class="kwp"><span class="hint">Restart limit V</span><input class="fld" type="number" id="sVwarn" inputmode="decimal"></label>
       <label class="kwp"><span class="hint">Refresh every</span><select class="fld" id="sEvery"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select></label>
     </div>
 
@@ -330,7 +334,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='3.0';
+const APP_VER='3.1';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -483,7 +487,12 @@ function decode(fields){
     ov1:fnum(fields,/First.?Overvoltage.?Protection.?Value/i),ov10:fnum(fields,/10.?Minutes?.?Overvoltage/i),
     uv1:fnum(fields,/First.?Undervoltage.?Protection.?Value/i),of1:fnum(fields,/First.?Overfrequency.?Protection.?Value/i),
     uf1:fnum(fields,/First.?Underfrequency.?Protection.?Value/i),ovRec:fnum(fields,/Overvoltage.?Recovery/i),
-    reconnect:fnum(fields,/Grid.?Reconnection.?Time/i),otemp:fnum(fields,/Overtemperature.?Protection/i)};
+    reconnect:fnum(fields,/Grid.?Reconnection.?Time/i),otemp:fnum(fields,/Overtemperature.?Protection/i),
+    ov2:fnum(fields,/Second.?Overvoltage.?Protection.?Value/i),uv2:fnum(fields,/Second.?Undervoltage.?Protection.?Value/i),uv3:fnum(fields,/Third.?Undervoltage.?Protection.?Value/i),
+    uvRec:fnum(fields,/Undervoltage.?Recovery/i),of2:fnum(fields,/Second.?Overfrequency.?Protection.?Value/i),uf2:fnum(fields,/Second.?Underfrequency.?Protection.?Value/i),
+    ofRec:fnum(fields,/Overfrequency.?Recovery/i),ufRec:fnum(fields,/Underfrequency.?Recovery/i),ofRed:fnum(fields,/Overfrequency.?Reduction.?Value/i),
+    stVhi:fnum(fields,/Upper.?Limit.?of.?Startup.?Voltage/i),stVlo:fnum(fields,/Lower.?L?imit.?of.?Startup.?Voltage/i),stFhi:fnum(fields,/Upper.?Limit.?of.?Startup.?Freq/i),stFlo:fnum(fields,/Lower.?L?imit.?of.?Startup.?Freq/i),
+    ovT:fnum(fields,/First.?Stage.?Overvoltage.?Protection.?Time/i,/First.?Overvoltage.?Protection.?Time/i),uvT:fnum(fields,/First.?Undervoltage.?Protection.?Time/i),gridConn:fnum(fields,/Grid.?Connection.?Time/i)};
   const pvTot=pv.reduce((a,x)=>a+(x.tot||0),0);
   return{pv,
     pac:fnum(fields,/^AC.?Power/i,/AC.?Output.?Power/i,/^Output.?Power$/i),
@@ -630,7 +639,8 @@ function statusInfo(){
   if(/PART/.test(net)&&!low)return{cls:'warn',txt:'Partially offline: some inverters not reporting'};
   if(age>Number(S.off||45)&&!night)return{cls:'warn',txt:`No new data for ${Math.round(age)} min`};
   if(night||(low&&(c.pac||0)<5)||(st.includes('fault')&&pvMax<25))return{cls:'sleep',txt:(night?'Sleeping (no sun)':'Low light: inverters waking up')+(/PART|ALL_OFF/.test(net)?' · Wi-Fi unit online, inverters off until sunrise':'')};
-  if(gridBad(c.vac))return{cls:'bad',txt:`Grid fault: ${fmt(c.vac,1)} V (limits ${gLo()}–${gHi()} V)`};
+  if(gridBad(c.vac))return{cls:'bad',txt:`Grid fault: ${fmt(c.vac,1)} V (${S.limManual?'your limits':'TSUN limits'} ${gLo()}–${gHi()} V)`};
+  if(freqBad(c.freq))return{cls:'bad',txt:`Grid fault: ${fmt(c.freq,2)} Hz (${S.limManual?'your limits':'TSUN limits'} ${fLo()}–${fHi()} Hz)`};
   if(st.includes('fault')&&(c.pac||0)<=5)return{cls:'sleep',txt:low?'Low light: inverters waking up':'Standby (inverter waiting)'};
   if(st.includes('normal')||st.includes('run')||(c.pac||0)>0)return{cls:'on',txt:'Producing '+fW(c.pac)};
   return{cls:'warn',txt:c.status||'Standby'};
@@ -647,9 +657,10 @@ function addEvent(k,m,c,notifyIt){
 function runAlerts(){
   const c=ST.cur;if(!c||!c.pv)return;const now=Date.now();const night=isNight(now);const pr=protLimits();const day=todayStr();
   const si=statusInfo();
-  if(gridBad(c.vac))addEvent('Grid fault',`Grid at ${fmt(c.vac,1)} V (limits ${gLo()}–${gHi()} V)`,'bad',true);
+  if(gridBad(c.vac))addEvent('Grid fault',`Grid at ${fmt(c.vac,1)} V (${S.limManual?'your limits':'TSUN limits'} ${gLo()}–${gHi()} V)`,'bad',true);
+  if(freqBad(c.freq))addEvent('Grid fault',`Grid frequency ${fmt(c.freq,2)} Hz (${S.limManual?'your limits':'TSUN limits'} ${fLo()}–${fHi()} Hz)`,'bad',true);
   if(!night&&si.cls==='warn'&&/No new data/.test(si.txt))addEvent('Offline',si.txt,'warn',true);
-  if(c.vac!=null&&!gridBad(c.vac)&&c.vac>=Number(S.vWarn))addEvent('High voltage',`Grid at ${fmt(c.vac,1)} V (fault above ${gHi()} V)`,'warn',false);
+  if(c.vac!=null&&!gridBad(c.vac)&&c.vac>=vWarn())addEvent('High voltage',`Grid at ${fmt(c.vac,1)} V (above restart limit ${vWarn()} V, trips at ${gHi()} V)`,'warn',false);
   if(c.pv.length>=2&&!night){const ps=c.pv.map(p=>p.p||0);const mx=Math.max(...ps);if(mx>80){const gap=(mx-Math.min(...ps))/mx*100;if(gap>Math.max(40,Number(S.gap)*2))addEvent('Panel mismatch',`PV${ps.indexOf(Math.min(...ps))+1} is ${fmt(gap,0)}% below the other panel right now`,'warn',false);}}
   if(c.temp!=null&&c.temp>(pr.otemp||78)-8)addEvent('Hot inverter',`Temperature ${fmt(c.temp,1)} °C`,'warn',true);
   getDay(day).then(rec=>tripWindows(rec).forEach(t=>{if(now-t.b<3*3600000&&gridBad(t.v))addEvent('Grid fault',`Output stopped ${hm(t.a)}–${hm(t.b)}, grid ${fmt(t.v,1)} V`,'bad',true);}));
@@ -664,7 +675,24 @@ function pushWidget(){if(!NB||!NB.widgetData)return;const c=ST.cur;if(!c)return;
 /* ================= UI ================= */
 const PVG=[['#ff9f1c','#ff4d6d'],['#3ab0ff','#7b5cff'],['#22d3a6','#1166cc'],['#f857a6','#a033ff']];
 const C=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const gHi=()=>Number(S.gHi)||265,gLo=()=>Number(S.gLo)||180;
+/* grid limits: taken from the inverters' own TSUN protection settings (strictest inverter wins); the user can switch to their own */
+function tsunLim(){
+  const P=[];(ST.invs||[]).forEach(x=>{if(x.dec&&x.dec.prot)P.push(x.dec.prot);});
+  if(!P.length)S.devIds.forEach(d=>{const c=DEVINFO[d.id];if(c)P.push(decode(c.fields).prot);});
+  if(!P.length)return S.tsunLim||null;
+  const all=k=>P.map(p=>p[k]).filter(v=>v!=null&&isFinite(v)&&v>0);const mn=(...ks)=>{const v=ks.flatMap(all);return v.length?Math.min(...v):null;};const mx=(...ks)=>{const v=ks.flatMap(all);return v.length?Math.max(...v):null;};
+  const L={ov:mn('ov1','ov2'),ov10:mn('ov10'),uv:mx('uv1','uv2','uv3'),of:mn('of1','of2'),uf:mx('uf1','uf2'),ofRed:mn('ofRed'),stVhi:mn('stVhi'),stVlo:mx('stVlo'),stFhi:mn('stFhi'),stFlo:mx('stFlo'),
+    ovRec:mn('ovRec'),uvRec:mx('uvRec'),otemp:mn('otemp'),ovT:mn('ovT'),uvT:mn('uvT'),reconnect:mx('reconnect'),gridConn:mx('gridConn'),n:P.length,
+    differ:['ov1','uv1','of1','uf1','stVhi','stVlo'].some(k=>new Set(all(k)).size>1)};
+  if(L.ov||L.uv){const j=JSON.stringify(L);if(j!==JSON.stringify(S.tsunLim)){S.tsunLim=L;saveS();}}
+  return L;}
+const LIM=()=>S.limManual?null:tsunLim();
+const gHi=()=>{const L=LIM();return L&&(L.ov||L.ov10)?Math.min(L.ov||999,L.ov10||999):(Number(S.gHi)||264);};
+const gLo=()=>{const L=LIM();return L&&L.uv?L.uv:(Number(S.gLo)||192);};
+const vWarn=()=>{const L=LIM();return L&&L.stVhi?L.stVhi:(Number(S['vWarn'])||250);};
+const vWarnLo=()=>{const L=LIM();return L&&L.stVlo?L.stVlo:null;};
+const fHi=()=>{const L=LIM();return L&&L.of?L.of:50.5;},fLo=()=>{const L=LIM();return L&&L.uf?L.uf:47.5;};
+const freqBad=f=>f!=null&&f>40&&(f>fHi()||f<fLo());
 const gridBad=v=>v!=null&&v>50&&(v>gHi()||v<gLo());
 function protLimits(){const d=(ST.invs[0]||{}).dec;if(d&&d.prot&&d.prot.ov1)return d.prot;const c=DEVINFO[(S.devIds[0]||{}).id];return c?decode(c.fields).prot:{};}
 function blendRate(){return Number(S.tariff)||0;}
@@ -742,7 +770,7 @@ function renderGrid(r,rec){
   const pr=protLimits();const lo=gLo(),hi=gHi();const v=r.v;const min=Math.min(170,lo-10),max=Math.max(275,hi+10);
   const W=220,H=130,cx=110,cy=112,R=88;const ang=x=>Math.PI*(1-(Math.max(min,Math.min(max,x))-min)/(max-min));
   const arc=(a,b,col)=>{const a1=ang(a),a2=ang(b);return`<path d="M${cx+R*Math.cos(a1)},${cy-R*Math.sin(a1)} A${R},${R} 0 0 1 ${cx+R*Math.cos(a2)},${cy-R*Math.sin(a2)}" stroke="${col}" stroke-width="14" fill="none"/>`;};
-  const warn=Number(S.vWarn)||255;
+  const warn=vWarn()||255;
   let g=arc(min,lo,'#ff5a6e')+arc(lo,207,'#ffc233')+arc(207,warn,'#2ee59d')+arc(warn,hi,'#ffc233')+arc(hi,max,'#ff5a6e');
   if(v!=null){const a=ang(v);g+=`<line x1="${cx+(R-24)*Math.cos(a)}" y1="${cy-(R-24)*Math.sin(a)}" x2="${cx+(R+9)*Math.cos(a)}" y2="${cy-(R+9)*Math.sin(a)}" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="${cx+(R-28)*Math.cos(a)}" cy="${cy-(R-28)*Math.sin(a)}" r="4" fill="var(--ink)"/>`;}
   g+=`<text x="${cx}" y="${cy-30}" text-anchor="middle" font-size="26" font-weight="600" fill="var(--ink)">${v!=null?fmt(v,1):'--'}</text><text x="${cx}" y="${cy-12}" text-anchor="middle" font-size="11" fill="var(--ink-3)">volts</text>
@@ -819,7 +847,10 @@ function issues(rec){
   if(isToday){
     out.push({c:si.cls==='bad'?'bad':si.cls==='warn'?'warn':si.cls==='on'?'good':'info',t:si.txt,s:si.cls==='sleep'?'The inverter reports "Fault" at night because the panels have no voltage; this is normal.':c.status?'Inverter status: '+c.status:''});
     if(gridBad(c.vac))out.push({c:'bad',t:`Grid fault: ${fmt(c.vac,1)} V`,s:c.vac>gHi()?`Above ${gHi()} V. Ask KSEB to check the line or transformer.`:`Below ${gLo()} V. Supply voltage too low.`});
-    else if(c.vac!=null&&c.vac>=Number(S.vWarn))out.push({c:'warn',t:`Grid voltage high: ${fmt(c.vac,1)} V`,s:`Counted as a fault above ${gHi()} V.`});
+    else if(c.vac!=null&&c.vac>=vWarn())out.push({c:'warn',t:`Grid voltage high: ${fmt(c.vac,1)} V`,s:`The inverters trip above ${gHi()} V and will not restart until the grid is back under ${vWarn()} V (${(S.limManual?'your limits':'TSUN limits')}).`});
+    else if(c.vac!=null&&vWarnLo()&&c.vac>50&&c.vac<vWarnLo())out.push({c:'warn',t:`Grid voltage low: ${fmt(c.vac,1)} V`,s:`The inverters trip below ${gLo()} V and need at least ${vWarnLo()} V to restart.`});
+    if(freqBad(c.freq))out.push({c:'bad',t:`Grid frequency fault: ${fmt(c.freq,2)} Hz`,s:`Allowed ${fLo()}–${fHi()} Hz (${(S.limManual?'your limits':'TSUN limits')}).`});
+    else{const L=LIM();if(L&&L.ofRed&&c.freq>L.ofRed)out.push({c:'warn',t:`High grid frequency: ${fmt(c.freq,2)} Hz`,s:`Above ${L.ofRed} Hz the inverters reduce their power (TSUN setting).`});}
     if(c.temp!=null&&c.temp>(pr.otemp||78)-10)out.push({c:'warn',t:`Inverter hot: ${fmt(c.temp,1)} °C`,s:'Make sure it is shaded and has air around it.'});
     if(c.signal!=null&&(c.signal<=0?c.signal<-80:c.signal<30))out.push({c:'warn',t:'Weak Wi-Fi signal',s:'Data may drop out. Move the router closer or add a repeater.'});
   }
@@ -841,7 +872,7 @@ function renderAlarms(rec){
 }
 function renderSettings(){
   const set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v??'';};
-  sizeNote();set('sPanelW',S.panelW);set('sPanels',S.panels);set('sTariff',S.tariff);set('sLat',S.lat);set('sLon',S.lon);set('sVwarn',S.vWarn);set('sGHi',S.gHi);set('sGLo',S.gLo);set('sEvery',S.every);
+  sizeNote();set('sPanelW',S.panelW);set('sPanels',S.panels);set('sTariff',S.tariff);set('sLat',S.lat);set('sLon',S.lon);set('sVwarn',S.limManual?S.vWarn:vWarn());set('sGHi',S.limManual?S.gHi:gHi());set('sGLo',S.limManual?S.gLo:gLo());$('sLimTsun').checked=!S.limManual;['sVwarn','sGHi','sGLo'].forEach(i=>$(i).disabled=!S.limManual);$('limTbl').innerHTML=limRows().map(r=>`<span>${r[0]}</span><b>${esc(r[1])}</b>`).join('');set('sEvery',S.every);
   $('sNotify').checked=!!S.notify;$('sEvening').checked=!!S.evening;$('sBg').checked=!!S.bg;
   $('themeSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===(S.theme==='light'?'light':'dark')));
   $('acctTxt').textContent=S.user?S.user:'Not signed in';$('geoNow').textContent=S.place?'📍 '+S.place:(S.latSet?'📍 '+S.lat+', '+S.lon:'No location set yet');$('verNote').textContent='v'+APP_VER;
@@ -935,7 +966,7 @@ function drawCard(o){
     if(k==='panels'){const bw=(W-72-40-(pv.length-1)*20)/pv.length;pv.forEach((p,i)=>{const X0=56+i*(bw+20);const g=x.createLinearGradient(X0,y+20,X0+bw,y+h-20);g.addColorStop(0,PVG[i%4][0]);g.addColorStop(1,PVG[i%4][1]);x.fillStyle=g;rr(x,X0,y+20,bw,h-40,24);x.fill();
       x.fillStyle='#fff';x.font=F(24,'700','Barlow Condensed');x.fillText('PANEL '+(i+1),X0+24,y+62);x.font=F(52,'600','IBM Plex Mono');x.fillText(fmt(p.day,2),X0+24,y+126);x.font=F(24);x.fillText('kWh today',X0+24,y+160);});}
     if(k==='grid'){const vs=rec.samples.map(s=>s.v).filter(v=>v>50);x.fillStyle=PAL.i3;x.font=F(26);x.fillText('GRID VOLTAGE',70,y+56);x.fillStyle=PAL.ink;x.font=F(48,'600','IBM Plex Mono');x.fillText(vs.length?fmt(Math.min(...vs),0)+' – '+fmt(Math.max(...vs),0)+' V':'--',70,y+124);
-      const pr=protLimits();const hi=pr.ov1||264;const mx=vs.length?Math.max(...vs):0;x.fillStyle=mx>=hi-4?'#ff5a6e':mx>=Number(S.vWarn)?'#ffc233':'#2ee59d';x.font=F(30,'600');x.textAlign='right';x.fillText(mx>=hi-4?'Near trip limit':mx>=Number(S.vWarn)?'High at times':'Normal',W-70,y+100);x.textAlign='left';}
+      const pr=protLimits();const hi=pr.ov1||264;const mx=vs.length?Math.max(...vs):0;x.fillStyle=mx>=hi-4?'#ff5a6e':mx>=vWarn()?'#ffc233':'#2ee59d';x.font=F(30,'600');x.textAlign='right';x.fillText(mx>=hi-4?'Near trip limit':mx>=vWarn()?'High at times':'Normal',W-70,y+100);x.textAlign='left';}
     if(k==='week'){x.fillStyle=PAL.i3;x.font=F(26);x.fillText('LAST 7 DAYS',70,y+50);const days=[...Array(7)].map((_,i)=>addDays(date,i-6));const v=days.map(dayKwh);const mx=niceMax(Math.max(0.1,...v.map(a=>a||0))*1.1);const bw=(W-160)/7;
       days.forEach((d,i)=>{const val=v[i]||0;const bh=(h-140)*val/mx;const g=x.createLinearGradient(0,y+h-60-bh,0,y+h-60);if(d===date){g.addColorStop(0,'#7b5cff');g.addColorStop(1,'#3ab0ff');}else{g.addColorStop(0,'#ffc233');g.addColorStop(1,'#ff5a3d');}
         x.fillStyle=g;rr(x,80+i*bw+bw*.17,y+h-60-bh,bw*.66,Math.max(4,bh),12);x.fill();x.fillStyle=PAL.ink;x.font=F(24,'500','IBM Plex Mono');x.textAlign='center';x.fillText(v[i]!=null?fmt(v[i],1):'–',80+i*bw+bw/2,y+h-70-bh);x.fillStyle=PAL.i3;x.font=F(22);x.fillText(parseYmd(d).toLocaleDateString('en-IN',{weekday:'short'}),80+i*bw+bw/2,y+h-22);x.textAlign='left';});}
@@ -1556,7 +1587,7 @@ async function outages(days){
   return out.filter(o=>o.min>=1).reverse();
 }
 function voltStats(rec){const v=(rec.samples||[]).filter(s=>s.v>50).sort((a,b)=>a.t-b.t);if(!v.length)return null;let mn=v[0],mx=v[0],sum=0,warnM=0,badM=0;
-  v.forEach((s,i)=>{if(s.v<mn.v)mn=s;if(s.v>mx.v)mx=s;sum+=s.v;const dt=i?Math.min(10,(s.t-v[i-1].t)/60000):5;if(gridBad(s.v))badM+=dt;else if(s.v>=Number(S.vWarn||253))warnM+=dt;});
+  v.forEach((s,i)=>{if(s.v<mn.v)mn=s;if(s.v>mx.v)mx=s;sum+=s.v;const dt=i?Math.min(10,(s.t-v[i-1].t)/60000):5;if(gridBad(s.v))badM+=dt;else if(s.v>=vWarn())warnM+=dt;});
   const f=(rec.samples||[]).map(s=>s.f).filter(x=>x>40);return{min:mn.v,minT:mn.t,max:mx.v,maxT:mx.t,avg:sum/v.length,n:v.length,warnM,badM,fmin:f.length?Math.min(...f):null,fmax:f.length?Math.max(...f):null};}
 
 /* ---------- loading grid voltage for past days (TSUN device history) ---------- */
@@ -1570,7 +1601,7 @@ async function loadGridDays(n,say){
 function voltSvg(rec,outs){
   const pts=(rec.samples||[]).filter(s=>s.v>50).sort((a,b)=>a.t-b.t);if(pts.length<2)return'<p class="note">No grid voltage readings for this day yet.</p>';
   const W=340,H=150,L=30,R=6,T=8,B=18;const st=sunTimes(rec.date);const t0=Math.min(pts[0].t,st.rise),t1=Math.max(pts[pts.length-1].t,st.set);
-  const vs=pts.map(p=>p.v);const hiL=gHi(),loL=gLo(),wn=Number(S.vWarn||253);let lo=Math.min(Math.min(...vs)-4,220),hi=Math.max(Math.max(...vs)+4,hiL+3);if(Math.min(...vs)<lo+2)lo=Math.min(...vs)-4;
+  const vs=pts.map(p=>p.v);const hiL=gHi(),loL=gLo(),wn=vWarn();let lo=Math.min(Math.min(...vs)-4,220),hi=Math.max(Math.max(...vs)+4,hiL+3);if(Math.min(...vs)<lo+2)lo=Math.min(...vs)-4;
   const X=t=>L+(t-t0)/(t1-t0||1)*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);let g='';
   (outs||[]).forEach(o=>{if(o.b<t0||o.a>t1)return;const a=X(Math.max(o.a,t0)),b=X(Math.min(o.b,t1));g+=`<rect x="${a}" y="${T}" width="${Math.max(2,b-a)}" height="${H-T-B}" fill="${CONF(o.k)?'rgba(255,90,110,.22)':'rgba(255,194,51,.18)'}"/>`;});
   for(let v=Math.ceil(lo/10)*10;v<=hi;v+=10)g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-4}" y="${Y(v)+3}" text-anchor="end">${v}</text>`;
@@ -1589,7 +1620,7 @@ function rangeSvg(days){ /* days: [{date,st,outMin,possMin}] oldest first */
   if(gHi()<hi)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(gHi())}" y2="${Y(gHi())}" stroke="var(--bad)" stroke-dasharray="4 3"/>`;
   const mxM=Math.max(30,...days.map(d=>d.outMin+d.possMin));const Y2=m=>H-B-(m/mxM)*(H-B-H1-14);
   days.forEach((d,i)=>{const x=L+i*bw,w=Math.max(1.5,bw*0.62),cx=x+bw/2;
-    if(d.st){const c=gridBad(d.st.max)||gridBad(d.st.min)?'var(--bad)':d.st.max>=Number(S.vWarn||253)?'var(--warn)':'var(--grid1)';g+=`<rect x="${cx-w/2}" y="${Y(d.st.max)}" width="${w}" height="${Math.max(2,Y(d.st.min)-Y(d.st.max))}" rx="${Math.min(3,w/2)}" fill="${c}" opacity=".85"/>`;}
+    if(d.st){const c=gridBad(d.st.max)||gridBad(d.st.min)?'var(--bad)':d.st.max>=vWarn()?'var(--warn)':'var(--grid1)';g+=`<rect x="${cx-w/2}" y="${Y(d.st.max)}" width="${w}" height="${Math.max(2,Y(d.st.min)-Y(d.st.max))}" rx="${Math.min(3,w/2)}" fill="${c}" opacity=".85"/>`;}
     if(d.outMin)g+=`<rect x="${cx-w/2}" y="${Y2(d.outMin)}" width="${w}" height="${H-B-Y2(d.outMin)}" fill="var(--bad)"/>`;
     if(d.possMin)g+=`<rect x="${cx-w/2}" y="${Y2(d.outMin+d.possMin)}" width="${w}" height="${Y2(d.outMin)-Y2(d.outMin+d.possMin)}" fill="var(--warn)" opacity=".8"/>`;
     const lab=n<=10||i%Math.ceil(n/8)===0;if(lab)g+=`<text x="${cx}" y="${H-4}" text-anchor="middle">${parseYmd(d.date).getDate()}</text>`;});
@@ -1655,8 +1686,8 @@ async function renderGO(){
   if(seq!==goSeq)return;ST.goSum={N:multi?N:1,date:ST.selDate,conf:conf.length,poss:poss.length,trips:trips.length,down,pdown,longest,lost,avail,vMax,vMin,warnM,badM,withV,days:dates.length};
   const T=[['Grid outages',conf.length,conf.length?'bad':'good',conf.length?'total '+fDur(down):'none'],['Possible cuts',poss.length,poss.length?'warn':'good',poss.length?fDur(pdown)+' no data':'none'],
     ['Longest outage',longest?fDur(longest):'--',longest>60?'bad':'',conf.length?fT(conf.reduce((m,o)=>o.min>m.min?o:m,conf[0]).a):''],['Energy lost',lost>0?fmt(lost,2)+' kWh':'--','',lost>0?'about '+rupee(lost*blendRate()):'estimated'],
-    ['Highest voltage',vMax?fmt(vMax.v,1)+' V':'--',vMax&&gridBad(vMax.v)?'bad':vMax&&vMax.v>=Number(S.vWarn||253)?'warn':'good',vMax?fT(vMax.t):''],['Lowest voltage',vMin?fmt(vMin.v,1)+' V':'--',vMin&&gridBad(vMin.v)?'bad':'good',vMin?fT(vMin.t):''],
-    ['Grid availability',avail!=null?fmt(avail,avail>99.9?2:1)+'%':'--',avail!=null&&avail<98?'warn':'good','of daylight hours'],['Time over '+(S.vWarn||253)+' V',fDur(warnM+badM),badM?'bad':warnM?'warn':'good',badM?fDur(badM)+' over '+gHi()+' V':'']];
+    ['Highest voltage',vMax?fmt(vMax.v,1)+' V':'--',vMax&&gridBad(vMax.v)?'bad':vMax&&vMax.v>=vWarn()?'warn':'good',vMax?fT(vMax.t):''],['Lowest voltage',vMin?fmt(vMin.v,1)+' V':'--',vMin&&gridBad(vMin.v)?'bad':'good',vMin?fT(vMin.t):''],
+    ['Grid availability',avail!=null?fmt(avail,avail>99.9?2:1)+'%':'--',avail!=null&&avail<98?'warn':'good','of daylight hours'],['Time over '+vWarn()+' V',fDur(warnM+badM),badM?'bad':warnM?'warn':'good',badM?fDur(badM)+' over '+gHi()+' V':'']];
   $('goTiles').innerHTML=T.map(([k,v,c,s])=>`<div class="gt ${c}"><small>${k}</small><b>${esc(String(v))}</b><span>${esc(s||'')}</span></div>`).join('');
   $('goChart').innerHTML=multi?rangeSvg(days):voltSvg(days[0].rec,mine);
   $('goCap').textContent=multi?'Bars: daily lowest to highest grid voltage (colour shows the worst). Below: outage minutes (red = grid fault, amber = no data).':'Grid voltage through the day. Red shading = grid outage, amber = no data.';
@@ -1733,7 +1764,7 @@ async function gridBlocks(){if(!ST.goSum)await renderGO();const s=ST.goSum||{};c
     ['Availability',s.avail!=null?fmt(s.avail,1)+'%':'--','#22d3a6','#11a0c8','of daylight'],['Energy lost',s.lost?fmt(s.lost,2)+' kWh':'--','#ff9f1c','#ff4d6d',s.lost?'about '+rupee(s.lost*blendRate()):'']]},
     ...(s.N>1?[{t:'bars',title:'Outage minutes per day',labels:days.map(d=>String(parseYmd(d).getDate())),values:days.map(d=>o.filter(x=>x.day===d&&x.k!=='trip').reduce((a,x)=>a+x.min,0)),unit:'min',dec:0,c1:'#ff8a8a',c2:'#ff3d6e'}]:[]),
     {t:'rows',title:'Outages ('+per+')',rows:o.map(x=>[CONF(x.k)?'#ff5a6e':'#ffc233',GK[x.k][0]+' · '+fDur(x.min),fT(x.a)+' – '+(x.open?'now':hm(x.b))+(x.v?' · '+fmt(x.v,1)+' V':'')+(x.lost?' · ~'+fmt(x.lost,2)+' kWh lost':'')]),empty:'No outages 👍'},
-    {t:'text',text:`Fault limits: below ${gLo()} V or above ${gHi()} V. Warning above ${S.vWarn||253} V.`}];}
+    {t:'text',text:`Fault limits: below ${gLo()} V or above ${gHi()} V. Warning above ${vWarn()} V.`}];}
 function gridText(){const s=ST.goSum||{};const o=ST.goOuts||[];let t=`⚡ *${S.stationName}* grid report (${s.N>1?'last '+s.N+' days':s.date})\n`;
   t+=`Grid outages: ${s.conf||0}${s.conf?' (total '+fDur(s.down)+', longest '+fDur(s.longest)+')':''}\nPossible power cuts (no data): ${s.poss||0}\n`;
   if(s.vMax)t+=`Highest voltage: ${fmt(s.vMax.v,1)} V (${fT(s.vMax.t)})\nLowest voltage: ${fmt(s.vMin.v,1)} V (${fT(s.vMin.t)})\n`;
@@ -1825,6 +1856,21 @@ $('almRefresh').onclick=async()=>{$('almSum').textContent='Loading from TSUN…'
 $('almShareBtn').onclick=()=>shareImg(repCanvas('Alarms','From TSUN · '+(S.stationName||''),alarmBlocks()).toDataURL('image/png'),'alarms-'+todayStr()+'.png',alarmText());
 $('almDays').value=String(S.almDays||90);$('almDays').onchange=async e=>{S.almDays=Number(e.target.value);saveS();$('almSum').textContent='Loading from TSUN…';try{await fetchAlarms();}catch(x){}renderAlm();renderGO();};
 $('allShare').onclick=()=>shareText(allDataText(),false);
+
+function limRows(){const L=tsunLim();const man=!!S.limManual;const R=[];
+  R.push(['Source',man?'Your own limits (Settings)':L?'TSUN protection settings of '+L.n+' inverter'+(L.n>1?'s':'')+(L.differ?' (they differ; strictest used)':''):'Defaults (TSUN not read yet)']);
+  R.push(['Trips above',gHi()+' V'+(!man&&L&&L.ovT?' (after '+L.ovT+' s)':'')]);
+  if(!man&&L&&L.ov10)R.push(['10-minute average limit',L.ov10+' V']);
+  R.push(['Trips below',gLo()+' V'+(!man&&L&&L.uvT?' (after '+L.uvT+' s)':'')]);
+  R.push(['Restarts only between',(vWarnLo()?vWarnLo()+' – ':'up to ')+vWarn()+' V']);
+  R.push(['Frequency trips outside',fLo()+' – '+fHi()+' Hz']);
+  if(L){if(L.stFlo&&L.stFhi)R.push(['Restarts only between',L.stFlo+' – '+L.stFhi+' Hz']);if(L.ofRed)R.push(['Power cut back above',L.ofRed+' Hz']);
+    if(L.ovRec||L.uvRec)R.push(['Recovers at',(L.uvRec?L.uvRec+' V (low)':'')+(L.uvRec&&L.ovRec?' · ':'')+(L.ovRec?L.ovRec+' V (high)':'')]);
+    if(L.gridConn||L.reconnect)R.push(['Waits before reconnecting',(L.reconnect||L.gridConn)+' s']);if(L.otemp)R.push(['Over-temperature trip',L.otemp+' °C']);}
+  return R;}
+const _renderGO0=renderGO;renderGO=async function(){await _renderGO0();if($('goLim')){$('goLim').innerHTML=limRows().map(r=>`<span>${r[0]}</span><b>${esc(r[1])}</b>`).join('');$('goLimSrc').textContent=S.limManual?'(yours)':'(from TSUN)';}};
+$('sLimTsun').onchange=e=>{S.limManual=!e.target.checked;if(S.limManual){S.gHi=S.gHi||gHi();S.gLo=S.gLo||gLo();S.vWarn=S.vWarn||250;}saveS();renderAll();};
+if(!S.lim31){S.lim31=true;S.limManual=false;saveS();}
 (async function start(){
   applyTheme();await IDB.open();
   if(S.ver!==APP_VER){ /* after an update: look again for anything not found before, and refetch curves */
