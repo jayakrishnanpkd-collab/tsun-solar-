@@ -17,6 +17,19 @@
 :root[data-theme="light"]{--bg:#f3f4fb;--bg2:#e9ebf7;--card:#ffffff;--card2:#f1f2fb;--ink:#151833;--ink-2:#40456e;--ink-3:#7a7fa3;--line:#dde0f0;--grid:#eceef8;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+.signbox{padding:18px 16px}.brand{display:flex;gap:12px;align-items:center;margin-bottom:14px}.brand .logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,rgba(255,194,51,.18),rgba(58,107,255,.18));display:grid;place-items:center}.brand .logo svg{width:40px;height:40px}
+.brand .bt{font-family:var(--f-disp);font-size:26px;font-weight:700;letter-spacing:.01em}.brand .bs{color:var(--ink-3);font-size:13px}
+.grp{border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;background:rgba(255,255,255,.02)}.gh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:2px 9px;color:#0d1020}.tag.t1{background:linear-gradient(90deg,#ffd54a,#ff8a2a)}.tag.t2{background:linear-gradient(90deg,#4ee6c8,#3a9bff)}
+.lf{display:flex;flex-direction:column;gap:3px;margin:6px 0}.lf>span:first-child{font-size:12px;color:var(--ink-3)}.lf .fld{width:100%}
+.pw{position:relative;display:block}.pw .fld{padding-right:44px}.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:18px;cursor:pointer;color:var(--ink-2)}
+.grp .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body.so .card:not(#signCard),body.so .datebar,body.so .fetchbar,body.so #btnShare,body.so #btnRefresh,body.so #stampTop,body.so .top{display:none!important}
+.btn.wide{width:100%;min-height:46px;font-size:16px;margin-top:6px}
+.srcTot{display:flex;gap:10px;justify-content:space-between;margin:4px 0 10px}.srcTot div{display:flex;flex-direction:column}.srcTot small{color:var(--ink-3);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}.srcTot b{font-family:var(--f-disp);font-size:24px}.srcTot i{font-style:normal;font-size:13px;color:var(--ink-3);margin-left:3px}
+.srcBar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--grid);margin-bottom:10px}.srcBar i{display:block;height:100%}.srcBar i.t1{background:linear-gradient(90deg,#ffd54a,#ff8a2a)}.srcBar i.t2{background:linear-gradient(90deg,#4ee6c8,#3a9bff)}
+.srcRow{display:grid;grid-template-columns:auto 1fr auto auto;gap:2px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.srcRow .sub{color:var(--ink-3);font-size:12px}.srcRow b{font-family:var(--f-disp);font-size:18px}.srcRow .pct{color:var(--ink-3);font-family:var(--f-mono);font-size:12px;min-width:34px;text-align:right}.srcRow .sub2{grid-column:1/-1;color:var(--ink-3);font-size:12px;font-family:var(--f-mono)}
+.srcInv{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;margin-top:8px}.srcInv span{border-radius:12px;padding:6px 8px;background:var(--card2);border:1px solid var(--line);font-family:var(--f-mono);font-size:12.5px;display:flex;flex-direction:column}.srcInv span.t1{border-color:rgba(255,170,60,.45)}.srcInv span.t2{border-color:rgba(78,200,230,.5)}.srcInv em{font-style:normal;font-size:11px;color:var(--ink-3)}.srcInv small{color:var(--ink-3)}
 .sp{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;border:1px solid var(--line)}
 .sp.good{color:var(--good);border-color:rgba(46,229,157,.4)}.sp.warn{color:var(--warn);border-color:rgba(255,194,51,.4)}.sp.bad{color:var(--bad);border-color:rgba(255,90,110,.45)}
 .alm{display:block;width:100%;text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--line);border-left:4px solid var(--info);border-radius:12px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
@@ -158,7 +171,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <div class="top">
   <div class="toprow">
     <div style="min-width:0">
-      <h1 id="plantName">TSUN Solar</h1>
+      <h1 id="plantName">Solar Monitor</h1>
       <div class="pill"><span class="dot" id="statDot"></span><span id="statTxt">Not signed in</span></div><div class="stamp" id="stampTop" style="margin-top:2px"></div>
     </div>
     <div class="bar" style="flex-wrap:nowrap">
@@ -174,14 +187,24 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
   </div>
 </div>
 
-<div class="card" id="signCard" hidden>
-  <h2>Sign in with your TSUN Smart account</h2>
-  <div class="signin">
-    <input class="fld" id="inUser" type="email" placeholder="E-mail" autocomplete="username">
-    <input class="fld" id="inPass" type="password" placeholder="Password" autocomplete="current-password">
+<div class="card signbox" id="signCard" hidden>
+  <div class="brand"><div class="logo"><svg viewBox="0 0 48 48"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd54a"/><stop offset="1" stop-color="#ff6a3d"/></linearGradient></defs><circle cx="24" cy="20" r="9" fill="url(#lg1)"/><g stroke="#ffc233" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="7"/><line x1="8" y1="20" x2="12" y2="20"/><line x1="36" y1="20" x2="40" y2="20"/><line x1="12.7" y1="8.7" x2="15.5" y2="11.5"/><line x1="35.3" y1="8.7" x2="32.5" y2="11.5"/></g><path d="M8 44 L14 31 H34 L40 44 Z" fill="#3a6bff"/><path d="M11.5 37.5 H36.5 M24 31 V44 M18 31 L16 44 M30 31 L32 44" stroke="#9fc0ff" stroke-width="1.3"/></svg></div>
+    <div><div class="bt">Solar Monitor</div><div class="bs">TSUN and Proergy inverters in one app</div></div></div>
+  <div class="grp">
+    <div class="gh"><span class="tag t1">TSUN Smart</span><span class="hint">required · inverters 1–3</span></div>
+    <label class="lf"><span>E-mail</span><input class="fld" id="inUser" type="email" placeholder="you@example.com" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+    <label class="lf"><span>Password</span><span class="pw"><input class="fld" id="inPass" type="password" placeholder="TSUN Smart password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="eye" data-for="inPass" aria-label="Show password">👁</button></span></label>
     <label class="ck"><input type="checkbox" id="inKeep" checked> Keep me signed in on this phone</label>
-    <div class="bar"><button class="btn primary" id="inGo">Sign in</button><span class="hint" id="inMsg"></span></div>
   </div>
+  <div class="grp">
+    <div class="gh"><span class="tag t2">Proergy</span><span class="hint">optional · newer inverter</span></div>
+    <label class="lf"><span>E-mail or phone</span><input class="fld" id="inPeUser" type="email" placeholder="Proergy login" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+    <label class="lf"><span>Password</span><span class="pw"><input class="fld" id="inPePass" type="password" placeholder="Proergy password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="eye" data-for="inPePass" aria-label="Show password">👁</button></span></label>
+    <div class="row2"><label class="lf"><span>Panels on it</span><input class="fld" id="inPeN" type="number" inputmode="numeric" placeholder="2"></label><label class="lf"><span>Watts per panel</span><input class="fld" id="inPeW" type="number" inputmode="numeric" placeholder="600"></label></div>
+    <div class="hint">Leave empty if there is no Proergy inverter. You can add it later in Settings.</div>
+  </div>
+  <button class="btn primary wide" id="inGo">Sign in</button>
+  <div class="hint" id="inMsg" style="text-align:center;margin-top:6px"></div>
 </div>
 
 <div class="card">
@@ -189,6 +212,11 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
     <div class="ring" id="ring"></div>
     <div class="stats" id="heroStats"></div>
   </div>
+</div>
+
+<div class="card" id="srcCard" hidden>
+  <h2>Production by system <span class="hint" id="srcNote"></span></h2>
+  <div id="srcBody"></div>
 </div>
 
 <div class="fetchbar" id="fetchBar" hidden><span class="sp"></span><span id="fetchTxt">Loading data from the TSUN cloud…</span></div>
@@ -285,8 +313,8 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 
     <div class="lab" style="margin-top:14px">System</div>
     <div class="row2">
-      <label class="kwp"><span class="hint">Panel watts</span><input class="fld" type="number" id="sPanelW" inputmode="decimal"></label>
-      <label class="kwp"><span class="hint">Number of panels</span><input class="fld" type="number" id="sPanels" inputmode="numeric"></label>
+      <label class="kwp"><span class="hint">TSUN panel watts</span><input class="fld" type="number" id="sPanelW" inputmode="decimal"></label>
+      <label class="kwp"><span class="hint">TSUN panels</span><input class="fld" type="number" id="sPanels" inputmode="numeric"></label>
       <label class="kwp"><span class="hint">Unit price ₹</span><input class="fld" type="number" id="sTariff" inputmode="decimal" step="0.01"></label>
     </div>
     <div class="hint" id="sizeNote" style="margin:2px 0 6px"></div><button class="btn ghost" id="sizeReset" hidden>Use size from TSUN</button>
@@ -336,7 +364,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='3.6';
+const APP_VER='3.7';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -522,11 +550,15 @@ async function doSignIn(){
   if(!u||!p){$('inMsg').textContent='Enter e-mail and password.';return;}
   $('inMsg').textContent='Signing in…';$('inGo').disabled=true;
   try{const h=await sha256hex(p);await login(u,h);S.user=u;S.keep=$('inKeep').checked;S.pwHash=S.keep?h:'';saveS();$('inPass').value='';
-    $('inMsg').textContent='';showSignIn(false);await setupPlant(true);await poll(true);autoFetch(true);}
+    const pu=$('inPeUser').value.trim(),pp=$('inPePass').value;
+    if(pu&&pp){$('inMsg').textContent='TSUN OK. Signing in to Proergy…';try{await peConnect(pu,pp);$('inPePass').value='';const n=Number($('inPeN').value),w=Number($('inPeW').value);if(n&&w){S.pe.panels=n;S.pe.panelW=w;S.pe.kwp=n*w/1000;S.pe.kwpSet=true;saveS();syncSize();}}
+      catch(e){toast('Proergy: '+e.message+' — you can retry in Settings');}}
+    $('inMsg').textContent='';showSignIn(false);await setupPlant(true);await poll(true);autoFetch(true);if(peOn())peHistory(true).catch(()=>{});}
   catch(e){$('inMsg').textContent=e instanceof AuthErr?'Wrong e-mail or password ('+e.message+').':e.message;}
   finally{$('inGo').disabled=false;}
 }
-function showSignIn(on){$('signCard').hidden=!on;if(on){$('inUser').value=S.user||'';setStat('','Not signed in');}}
+function showSignIn(on){$('signCard').hidden=!on;document.body.classList.toggle('so',!!on);if(on){$('inUser').value=S.user||'';if(S.pe&&S.pe.user)$('inPeUser').value=S.pe.user;setStat('','Not signed in');}}
+document.addEventListener('click',e=>{const b=e.target.closest('.eye');if(!b)return;const i=$(b.dataset.for);if(!i)return;const show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'🙈':'👁';});
 async function setupPlant(force){
   if(force||!S.stationId){ST.stations=await TS.stations();
     if(!ST.stations.length)throw new Error('No plant found in this TSUN account');
@@ -538,7 +570,7 @@ async function setupPlant(force){
     S.devIds=(inv.length?inv:ST.devices).map(d=>({id:d.deviceId??d.id,sn:d.deviceSn||d.sn||d.serialNumber||'',type:d.deviceType,name:d.deviceName||d.name||''})).filter(d=>d.id!=null);
     saveS();fillDevSel();
   }
-  $('plantName').textContent=S.stationName||'TSUN Solar';
+  $('plantName').textContent=S.stationName||'Solar Monitor';
 }
 function fillStations(){const sel=$('stationSel');sel.innerHTML=(ST.stations.length?ST.stations:[{id:S.stationId,name:S.stationName}]).map(s=>`<option value="${esc(s.id??s.stationId)}">${esc(s.name||s.stationName||'Plant')}</option>`).join('');sel.value=String(S.stationId);}
 function fillDevSel(){$('devSel').innerHTML=S.devIds.map((d,i)=>`<option value="${i}">${esc(d.name||d.sn||('Microinverter '+(i+1)))}</option>`).join('');$('devSel').value=String(S.devSel||0);}
@@ -586,7 +618,7 @@ function combined(){
   let pac=sum('pac');const fl=ST.flow||{};
   const gp=num(fl.generationPower);if(pac==null&&gp!=null)pac=gp<50&&(d0.rated||1000)>=300&&gp>0&&gp<(d0.rated||1000)/1000*1.3?gp*1000:gp;
   let eday=sum('eday');const gv=num(fl.generationValue??fl.generationToday);if(eday==null&&gv!=null)eday=gv;
-  const pvday=pv.reduce((a,p)=>a+(p.day||0),0);if(pv.length&&S.pvInputs!==pv.length){S.pvInputs=pv.length;syncSize();saveS();}
+  const pvday=pv.reduce((a,p)=>a+(p.day||0),0);const nT=pv.filter(p=>!(invs[p.inv]&&invs[p.inv].pe)).length;if(nT&&S.pvInputs!==nT){S.pvInputs=nT;syncSize();saveS();}
   return{pac,eday,pvday:pvday||null,etot:sum('etot'),vac:d0.vac,iac:sum('iac'),freq:d0.freq,temp:Math.max(...invs.map(x=>x.dec.temp??-99))>-99?Math.max(...invs.map(x=>x.dec.temp??-99)):null,
     pv,status:d0.status,rated:sum('rated'),signal:ST.signal,
     upd:num(fl.lastUpdateTime)?num(fl.lastUpdateTime)*1000:null,net:fl.networkStatus||''};
@@ -607,12 +639,13 @@ async function record(date){
 
 /* ================= weather, sun, expected output ================= */
 const peKwp=()=>(S.pe&&S.pe.user&&S.pe.kwp)||0;
-const kWp=()=>{if(!S.kwpManual&&S.stationKwp)return S.stationKwp+peKwp();return(Number(S.panelW)||0)*(Number(S.panels)||0)/1000||S.stationKwp||1;};
+const tsunKwp=()=>S.kwpManual?(Number(S.panelW)||0)*(Number(S.panels)||0)/1000:(S.stationKwp||(Number(S.panelW)||0)*(Number(S.panels)||0)/1000);
+const kWp=()=>{if(!S.kwpManual&&S.stationKwp)return S.stationKwp+peKwp();return((Number(S.panelW)||0)*(Number(S.panels)||0)/1000||S.stationKwp||0)+peKwp()||1;};
 /* plant size: read from TSUN (installedCapacity + number of PV inputs), user can override in Settings */
-function syncSize(){if(S.kwpManual)return;const n=S.pvInputs||Number(S.panels)||0;if(n)S.panels=n;if(S.stationKwp&&n)S.panelW=Math.round((S.stationKwp+peKwp())*1000/n);}
-function sizeNote(){const e=$('sizeNote');if(!e)return;const t=S.stationKwp?fmt(S.stationKwp+peKwp(),2)+' kWp'+(peKwp()?' (TSUN '+fmt(S.stationKwp,2)+' + Proergy '+fmt(peKwp(),2)+')':''):null;
-  if(S.kwpManual){e.textContent='Your setting: '+S.panels+' × '+S.panelW+' W = '+fmt(kWp(),2)+' kWp'+(t?' (TSUN says '+t+')':'');$('sizeReset').hidden=!S.stationKwp;}
-  else{e.textContent=t?'From TSUN: '+t+' · '+S.panels+' panels of about '+S.panelW+' W. Change the fields above to correct it.':'Plant size not read from TSUN yet.';$('sizeReset').hidden=true;}}
+function syncSize(){if(S.kwpManual)return;const n=S.pvInputs||Number(S.panels)||0;if(n)S.panels=n;if(S.stationKwp&&n)S.panelW=Math.round(S.stationKwp*1000/n);}
+function sizeNote(){const e=$('sizeNote');if(!e)return;const pe=peKwp();const tail=pe?' · Proergy '+fmt(pe,2)+' kWp · total '+fmt(kWp(),2)+' kWp':'';
+  if(S.kwpManual){e.textContent='TSUN (your setting): '+S.panels+' × '+S.panelW+' W = '+fmt(tsunKwp(),2)+' kWp'+(S.stationKwp?' (TSUN app says '+fmt(S.stationKwp,2)+')':'')+tail;$('sizeReset').hidden=!S.stationKwp;}
+  else{e.textContent=S.stationKwp?'TSUN: '+fmt(S.stationKwp,2)+' kWp, '+S.panels+' panels of about '+S.panelW+' W'+tail+'. Change the fields to correct it.':'Plant size not read from TSUN yet.'+tail;$('sizeReset').hidden=true;}}
 const ratedW=()=>ST.cur.rated||(ST.invs[0]&&ST.invs[0].dec.rated)||null;
 async function loadWeather(){
   const u=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&hourly=global_tilted_irradiance,temperature_2m,cloud_cover&current=temperature_2m,weather_code,cloud_cover,is_day&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&tilt=${S.tilt}&azimuth=${S.az}&past_days=60&forecast_days=3&timezone=auto&timeformat=unixtime`;
@@ -1854,7 +1887,28 @@ issues=function(rec){const out=_issues0(rec);try{
   const open=ALM.filter(a=>a.open);if(open.length&&!out.some(x=>/TSUN (shows an active alarm|alarm)/.test(x.t)))out.push({c:open.some(a=>a.lvl===2)?'bad':'warn',t:`TSUN alarm: ${open[0].name}${open.length>1?' (+'+(open.length-1)+' more)':''}`,s:'See the Alarms card for details.'});
 }catch(e){}return out;};
 
-function renderV3(){try{renderPe();}catch(e){log('proergy view: '+e.message);}try{renderAlm();}catch(e){log('alarms view: '+e.message);}try{renderAllData();}catch(e){log('data view: '+e.message);}renderGO().catch(e=>log('grid view: '+e.message));}
+
+/* production split: TSUN inverters vs Proergy inverter, and the total */
+function renderSrc(){const c=$('srcCard');if(!c)return;if(!peOn()){c.hidden=true;return;}c.hidden=false;
+  const date=ST.selDate||todayStr();const isToday=date===todayStr();
+  const T=ST.invs.filter(x=>!x.pe),P=ST.invs.filter(x=>x.pe);
+  const sum=(L,k)=>{let v=0,a=false;L.forEach(x=>{const n=x.dec[k];if(n!=null){v+=n;a=true;}});return a?v:null;};
+  let tk=null,pk=null,tw=null,pw=null;
+  if(isToday){tk=sum(T,'eday');pk=sum(P,'eday');tw=sum(T,'pac');pw=sum(P,'pac');}
+  else{const d=DAILY[date];pk=d&&d.pe!=null?d.pe:(PEDAY[date]??null);tk=d?(d.pe!=null?+(d.kwh-d.pe).toFixed(2):(d.src==='pe'?null:d.kwh)):null;}
+  const tot=(tk||0)+(pk||0);const kT=tsunKwp(),kP=peKwp();
+  const sys=[{n:'TSUN Smart',tag:'t1',inv:T.length?('Inverters 1–'+T.length):'Inverters 1–'+S.devIds.length,k:tk,w:tw,kwp:kT,life:sum(T,'etot')},
+             {n:'Proergy',tag:'t2',inv:'Inverter '+(S.devIds.length+1)+(peDevs().length>1?'–'+(S.devIds.length+peDevs().length):''),k:pk,w:pw,kwp:kP,life:sum(P,'etot')}];
+  const sh=v=>tot>0&&v!=null?v/tot*100:0;
+  $('srcNote').textContent=isToday?'today':parseYmd(date).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  $('srcBody').innerHTML=`<div class="srcTot"><div><small>Total ${isToday?'today':'this day'}</small><b>${fmt(tot,2)}<i>kWh</i></b></div>${isToday?`<div><small>Power now</small><b>${fW((tw||0)+(pw||0))}</b></div>`:''}<div><small>Plant size</small><b>${fmt(kT+kP,2)}<i>kWp</i></b></div></div>
+   <div class="srcBar">${sys.map(x=>`<i class="${x.tag}" style="width:${sh(x.k)}%"></i>`).join('')}</div>
+   <div class="srcRows">${sys.map(x=>`<div class="srcRow"><span class="tag ${x.tag}">${x.n}</span><span class="sub">${x.inv}${x.kwp?' · '+fmt(x.kwp,2)+' kWp':''}</span>
+     <b>${x.k!=null?fmt(x.k,2)+' kWh':'--'}</b><span class="pct">${x.k!=null&&tot>0?fmt(sh(x.k),0)+'%':''}</span>
+     <span class="sub2">${isToday&&x.w!=null?'now '+fW(x.w)+' · ':''}${x.k!=null&&x.kwp?fmt(x.k/x.kwp,2)+' kWh/kWp':''}${isToday&&x.life!=null?' · lifetime '+fmt(x.life,0)+' kWh':''}</span></div>`).join('')}</div>
+   ${isToday&&ST.invs.length?`<div class="srcInv">${ST.invs.map((x,i)=>`<span class="${x.pe?'t2':'t1'}"><em>INV ${i+1}</em>${fmt(x.dec.eday,2)} kWh<small>${fW(x.dec.pac)}</small></span>`).join('')}</div>`:''}
+   ${!kP?'<div class="hint" style="margin-top:6px">Tip: enter the Proergy panels in Settings to compare kWh per kWp.</div>':''}`;}
+function renderV3(){try{renderSrc();}catch(e){log('split view: '+e.message);}try{renderPe();}catch(e){log('proergy view: '+e.message);}try{renderAlm();}catch(e){log('alarms view: '+e.message);}try{renderAllData();}catch(e){log('data view: '+e.message);}renderGO().catch(e=>log('grid view: '+e.message));}
 
 $('goSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.goDays=Number(b.dataset.d);ST.goN=20;localStorage.setItem('ts_godays',ST.goDays);renderGO();});
 $('goLoad').onclick=async()=>{$('goLoad').disabled=true;try{const n=await loadGridDays(ST.goDays,t=>$('goMsg').textContent=t);$('goMsg').textContent=n?'Loaded '+n+' day'+(n>1?'s':'')+'.':'TSUN had no voltage history for those days.';}catch(e){$('goMsg').textContent=e.message;}$('goLoad').disabled=false;renderGO();};
@@ -1953,7 +2007,7 @@ async function peSetup(force){
   if(!st.length)throw new Error('No plant found in this Proergy account');
   const s=st.find(x=>String(x.id??x.stationId)===String(S.pe.stationId))||st[0];
   S.pe.stationId=s.id??s.stationId;S.pe.stationName=s.stationName||s.name||'';ST.peStation=s;if(s.createTime)S.pe.since=String(s.createTime).slice(0,10);
-  const cap=num(s.stationRatedPower??s.totalRatedPower??s.installedCapacity??s.capacity??s.ratedPower);if(cap)S.pe.kwp=cap>100?cap/1000:cap;
+  const cap=num(s.stationRatedPower??s.totalRatedPower??s.installedCapacity??s.capacity??s.ratedPower);if(cap&&!S.pe.kwpSet)S.pe.kwp=cap>100?cap/1000:cap;
   const dv=peRecs(peData(await peHttp('GET','/biz/v1/biz/device',{q:{pageNum:1,pageSize:100,stationId:S.pe.stationId}})));ST.peDevList=dv;
   const isInv=d=>{const t=String(d.deviceType??'')+' '+String(d.productCategory??d.categoryName??d.category??'')+' '+String(d.deviceName??d.productModel??'');return!/meter|socket|dcu|logger|collector|gateway|ess|battery|storage/i.test(t);};
   const inv=dv.filter(isInv);
@@ -2082,7 +2136,7 @@ mergePeAlarms();
 /* settings card */
 function renderPe(){const el=$('peBox');if(!el)return;
   /* only rebuild when something changed, so typing in the fields is never interrupted */
-  const sig=peOn()?JSON.stringify([S.pe.user,S.pe.site,S.pe.stationName,peDevs(),S.pe.kwp]):'form';
+  const sig=peOn()?JSON.stringify([S.pe.user,S.pe.site,S.pe.stationName,peDevs()]):'form';
   if(el.dataset.sig===sig)return;const busy=$('peMsg')&&$('peMsg').textContent;el.dataset.sig=sig;
   if(!peOn()){el.innerHTML=`<p class="hint">Sign in with the Proergy app's email and password to add its inverters to this plant.</p>
     <label class="kwp"><span class="hint">Proergy email or phone</span><input class="fld" id="peUser" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
@@ -2092,8 +2146,12 @@ function renderPe(){const el=$('peBox');if(!el)return;
       try{await peConnect(u,p);$('peMsg').textContent='';toast('Proergy connected: '+peDevs().length+' inverter(s)');S.pe.since=addDays(todayStr(),-400);saveS();await poll(true);peHistory(true).catch(()=>{});}
       catch(e){const m=String(e.message);$('peMsg').textContent=/login\.fail|password|credential|用户名|密码/i.test(m)?'Proergy did not accept this email/phone and password ('+m+'). Use exactly what you type in the Proergy app; phone numbers without +91.':'Proergy: '+m;}};return;}
   el.innerHTML=`<div class="dv"><span>Account</span><b>${esc(S.pe.user)}</b><span>Server</span><b>${esc((S.pe.site||'').replace('https://',''))}</b><span>Plant</span><b>${esc(S.pe.stationName||'--')}</b>
-    ${peDevs().map((d,i)=>`<span>Inverter ${S.devIds.length+i+1}</span><b>${esc(d.name)} · ${esc(d.sn)}</b>`).join('')}${S.pe.kwp?`<span>Size</span><b>${fmt(S.pe.kwp,2)} kWp</b>`:''}</div>
+    ${peDevs().map((d,i)=>`<span>Inverter ${S.devIds.length+i+1}</span><b>${esc(d.name)} · ${esc(d.sn)}</b>`).join('')}</div>
+    <div class="row2" style="margin-top:8px"><label class="kwp"><span class="hint">Proergy panels</span><input class="fld" type="number" id="pePanels" inputmode="numeric" value="${S.pe.panels||''}" placeholder="${(ST.invs.find(x=>x.pe)||{dec:{pv:[]}}).dec.pv.length||2}"></label><label class="kwp"><span class="hint">Watts per panel</span><input class="fld" type="number" id="pePanelW" inputmode="numeric" value="${S.pe.panelW||''}" placeholder="600"></label></div>
+    <div class="hint" id="peSize">${S.pe.kwp?'Proergy size '+fmt(S.pe.kwp,2)+' kWp · plant total '+fmt(kWp(),2)+' kWp':'Enter the panels on the Proergy inverter to include them in the plant size.'}</div>
     <div class="bar" style="margin-top:6px"><button class="btn sm" id="peRe">Refresh</button><button class="btn sm" id="peHist">Load history</button><button class="btn sm" id="peOff">Disconnect</button></div><div class="hint" id="peMsg">${esc(busy||'')}</div>`;
+  const setSz=()=>{const n=Number($('pePanels').value),w=Number($('pePanelW').value);if(n>0&&w>0){S.pe.panels=n;S.pe.panelW=w;S.pe.kwp=n*w/1000;S.pe.kwpSet=true;saveS();sizeNote();$('peSize').textContent='Proergy size '+fmt(S.pe.kwp,2)+' kWp · plant total '+fmt(kWp(),2)+' kWp';try{renderAll();}catch(e){}}};
+  $('pePanels').onchange=setSz;$('pePanelW').onchange=setSz;
   $('peRe').onclick=async()=>{$('peMsg').textContent='Refreshing…';try{await peSetup(true);await poll(true);$('peMsg').textContent='';}catch(e){$('peMsg').textContent=e.message;}};
   $('peHist').onclick=async()=>{$('peMsg').textContent='Loading Proergy history…';try{const n=await peHistory(true);$('peMsg').textContent=n?n+' days loaded.':'Proergy gave no daily history (send diagnostics).';}catch(e){$('peMsg').textContent=e.message;}};
   $('peOff').onclick=()=>{S.pe=null;PET=null;savePET();saveS();ST.peAlm=[];ALM=ALM.filter(a=>a.src!=='Proergy');Object.keys(DEVINFO).filter(k=>k.startsWith('pe:')).forEach(k=>delete DEVINFO[k]);saveDev();syncSize();renderAll();poll(true);};}
