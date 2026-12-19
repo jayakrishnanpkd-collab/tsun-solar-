@@ -17,6 +17,7 @@
 :root[data-theme="light"]{--bg:#f3f4fb;--bg2:#e9ebf7;--card:#ffffff;--card2:#f1f2fb;--ink:#151833;--ink-2:#40456e;--ink-3:#7a7fa3;--line:#dde0f0;--grid:#eceef8;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+.shTabs{display:flex;flex-wrap:wrap;margin-bottom:8px}.shTabs button{flex:1 1 auto}
 .signbox{padding:18px 16px}.brand{display:flex;gap:12px;align-items:center;margin-bottom:14px}.brand .logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,rgba(255,194,51,.18),rgba(58,107,255,.18));display:grid;place-items:center}.brand .logo svg{width:40px;height:40px}
 .brand .bt{font-family:var(--f-disp);font-size:26px;font-weight:700;letter-spacing:.01em}.brand .bs{color:var(--ink-3);font-size:13px}
 .grp{border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;background:rgba(255,255,255,.02)}.gh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -304,12 +305,31 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
   <div class="bar" style="margin-top:8px"><button class="btn sm" id="allShare">Share as text</button></div>
 </details>
 
+<details class="card set" id="cAcct">
+  <summary><h2 style="margin:0">Accounts <span class="hint" id="acctSum"></span></h2></summary>
+  <div class="grp">
+    <div class="gh"><span class="tag t1">TSUN Smart</span><span class="hint">inverters 1–3</span></div>
+    <div class="dv" id="acTsun"></div>
+    <div id="acTsunEdit" hidden>
+      <label class="lf"><span>New e-mail</span><input class="fld" id="acUser" type="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label class="lf"><span>New password</span><span class="pw"><input class="fld" id="acPass" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="eye" data-for="acPass" aria-label="Show password">👁</button></span></label>
+      <div class="bar"><button class="btn sm primary" id="acSave">Save and sign in</button><button class="btn sm" id="acCancel">Cancel</button></div>
+    </div>
+    <div class="bar" style="margin-top:6px" id="acTsunBtns"><button class="btn sm" id="acChange">Change login</button><button class="btn sm" id="btnOut">Sign out</button></div>
+    <div class="hint" id="acMsg"></div>
+  </div>
+  <div class="grp">
+    <div class="gh"><span class="tag t2">Proergy</span><span class="hint">newer inverter</span></div>
+    <div id="peBox"></div>
+  </div>
+</details>
+
 <details class="card set" id="cSettings">
   <summary><h2 style="margin:0">Settings <span class="hint" id="verNote"></span></h2></summary>
   <div style="margin-top:10px">
-    <div class="lab">Account</div>
-    <div class="bar" style="margin:6px 0"><span class="hint" id="acctTxt"></span><button class="btn sm" id="btnOut">Sign out</button></div>
-    <div class="bar"><select class="fld" id="stationSel" aria-label="Plant"></select><select class="fld" id="devSel" aria-label="Microinverter" hidden></select></div>
+    <div class="lab">Plant</div>
+    <span class="hint" id="acctTxt" hidden></span>
+    <div class="bar" style="margin-top:6px"><select class="fld" id="stationSel" aria-label="Plant"></select><select class="fld" id="devSel" aria-label="Microinverter" hidden></select></div>
 
     <div class="lab" style="margin-top:14px">System</div>
     <div class="row2">
@@ -333,9 +353,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
     <label class="ck"><input type="checkbox" id="sNotify"> Phone notifications for alarms</label>
     <label class="ck"><input type="checkbox" id="sEvening"> Daily report at sunset</label>
     <label class="ck"><input type="checkbox" id="sBg"> Keep running in the background (records the full day)</label>
-    <div class="lab" style="margin-top:12px">Proergy inverters (newer series)</div>
-    <div id="peBox" style="margin:6px 0"></div>
-    <div class="lab" style="margin-top:12px">Grid limits</div>
+        <div class="lab" style="margin-top:12px">Grid limits</div>
     <label class="ck"><input type="checkbox" id="sLimTsun"> Use the protection limits set in the inverters (read from TSUN and Proergy)</label>
     <div class="dv" id="limTbl" style="margin:6px 0"></div>
     <div class="row2">
@@ -364,7 +382,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='3.7';
+const APP_VER='3.8';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -557,7 +575,7 @@ async function doSignIn(){
   catch(e){$('inMsg').textContent=e instanceof AuthErr?'Wrong e-mail or password ('+e.message+').':e.message;}
   finally{$('inGo').disabled=false;}
 }
-function showSignIn(on){$('signCard').hidden=!on;document.body.classList.toggle('so',!!on);if(on){$('inUser').value=S.user||'';if(S.pe&&S.pe.user)$('inPeUser').value=S.pe.user;setStat('','Not signed in');}}
+function showSignIn(on){const was=!$('signCard').hidden;$('signCard').hidden=!on;document.body.classList.toggle('so',!!on);if(on){if(!was){if(!$('inUser').value)$('inUser').value=S.user||'';if(S.pe&&S.pe.user&&!$('inPeUser').value)$('inPeUser').value=S.pe.user;}setStat('','Not signed in');}}
 document.addEventListener('click',e=>{const b=e.target.closest('.eye');if(!b)return;const i=$(b.dataset.for);if(!i)return;const show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'🙈':'👁';});
 async function setupPlant(force){
   if(force||!S.stationId){ST.stations=await TS.stations();
@@ -945,28 +963,85 @@ function reportText(date,rec,pts){
 function openSheet(h){$('sheetBox').innerHTML=h;$('sheet').classList.add('open');}
 const closeSheet=()=>$('sheet').classList.remove('open');
 $('sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet();};
-$('btnShare').onclick=()=>{
-  const o=Object.assign({hero:1,curve:1,panels:1,grid:1,week:1,issues:1},JSON.parse(localStorage.getItem('ts_shareopt')||'{}'));
-  const sec=[['hero','Summary'],['curve','Power curve'],['panels','Panels'],['grid','Grid'],['week','Last 7 days'],['issues','Alarms']];
-  openSheet(`<h2 style="font-family:var(--f-disp);margin:0 0 4px">Share ${ST.selDate===todayStr()?'today':parseYmd(ST.selDate).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</h2>
-  <div class="lab" style="margin-top:8px">In the picture</div>
-  <div class="chips">${sec.map(([k,l])=>`<button class="chip" data-o="${k}" aria-pressed="${!!o[k]}">${l}</button>`).join('')}</div>
-  <button class="shbtn" id="shImg"><span class="ic" style="background:linear-gradient(135deg,#ffb300,#ff3d6e)">🖼️</span><span><b>Image</b><small>Colourful daily card with the parts chosen above</small></span></button>
-  <button class="shbtn" id="shAnim"><span class="ic" style="background:linear-gradient(135deg,#3ab0ff,#7b5cff)">🎞️</span><span><b>Animation of the day</b><small>The day replayed with changing values (GIF)</small></span></button>
-  <button class="shbtn" id="shWa"><span class="ic" style="background:linear-gradient(135deg,#25d366,#128c7e)">💬</span><span><b>WhatsApp text</b><small>Report as a message</small></span></button>
-  <button class="shbtn" id="shYest"><span class="ic" style="background:linear-gradient(135deg,#22d3a6,#1166cc)">📅</span><span><b>Yesterday's report</b><small>WhatsApp text for yesterday</small></span></button>
-  <button class="shbtn" id="shOther"><span class="ic" style="background:var(--card2)">↗️</span><span><b>Other apps</b><small>Share the text anywhere</small></span></button>
-  <button class="shbtn" id="shMore"><span class="ic" style="background:linear-gradient(135deg,#f857a6,#7b5cff)">📊</span><span><b>More reports</b><small>Alarms, grid and outages, month, year, PDF, CSV</small></span></button>
-  <div class="hint" id="shMsg"></div>`);
-  $('shMore').onclick=()=>moreShare();
-  $('sheetBox').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{o[b.dataset.o]=o[b.dataset.o]?0:1;b.setAttribute('aria-pressed',!!o[b.dataset.o]);localStorage.setItem('ts_shareopt',JSON.stringify(o));});
-  const txt=()=>reportText(ST.selDate,ST.dayRec,ST.dayPts);
-  $('shWa').onclick=()=>shareText(txt(),true);
-  $('shOther').onclick=()=>shareText(txt(),false);
-  $('shYest').onclick=async()=>{const y=addDays(todayStr(),-1);const d=await dayData(y);shareText(reportText(y,d.rec,d.pts),true);};
-  $('shImg').onclick=()=>{const png=drawCard(o);shareImg(png,'solar-'+ST.selDate+'.png',txt());};
-  $('shAnim').onclick=async()=>{$('shMsg').textContent='Making the animation…';await sleep(30);try{const b64=await makeGif(p=>$('shMsg').textContent='Making the animation… '+p+'%');$('shMsg').textContent='';if(NB&&NB.shareImage)NB.shareImage(b64,'solar-day-'+ST.selDate+'.gif',txt());else{const a=document.createElement('a');a.href='data:image/gif;base64,'+b64;a.download='solar-day.gif';a.click();}}catch(e){$('shMsg').textContent=e.message;}};
-};
+$('btnShare').onclick=()=>openShare(ST.shTab||'day');
+/* ---------- share: day, week, month, year, lifetime and special reports ---------- */
+const dK=d=>d===todayStr()?(ST.cur&&ST.cur.eday!=null?ST.cur.eday:(DAILY[d]&&DAILY[d].kwh)):(DAILY[d]?DAILY[d].kwh:null);
+const dPE=d=>{if(!peOn())return null;if(d===todayStr()){let v=0,a=false;ST.invs.filter(x=>x.pe).forEach(x=>{if(x.dec.eday!=null){v+=x.dec.eday;a=true;}});return a?v:null;}const e=DAILY[d];return e&&e.pe!=null?e.pe:(PEDAY[d]??null);};
+const dShort=d=>parseYmd(d).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+function periodDays(kind,end){end=end||ST.selDate||todayStr();const out=[];
+  if(kind==='week'){for(let i=6;i>=0;i--)out.push(addDays(end,-i));}
+  else if(kind==='month'){const ym=end.slice(0,7);const n=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();for(let d=1;d<=n;d++){const k=ym+'-'+pad(d);if(k<=todayStr())out.push(k);}}
+  return out;}
+function periodStats(days){const vals=days.map(d=>({d,k:dK(d),pe:dPE(d)}));const got=vals.filter(v=>v.k!=null);const tot=got.reduce((a,v)=>a+v.k,0);const pe=got.reduce((a,v)=>a+(v.pe||0),0);
+  const best=got.reduce((b,v)=>!b||v.k>b.k?v:b,null),worst=got.reduce((b,v)=>!b||v.k<b.k?v:b,null);return{vals,got,tot,pe,ts:tot-pe,avg:got.length?tot/got.length:null,best,worst,n:got.length};}
+function splitLine(st){return peOn()&&st.pe>0?`TSUN ${fmt(st.ts,1)} kWh · Proergy ${fmt(st.pe,1)} kWh`:'';}
+function weekReport(){const days=periodDays('week');const st=periodStats(days);const prev=periodStats(periodDays('week',addDays(days[0],-1)));const ch=prev.n&&prev.tot>0?(st.tot/prev.tot-1)*100:null;
+  const title='Week '+parseYmd(days[0]).toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' – '+parseYmd(days[6]).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  const blocks=[{t:'tiles',cols:2,items:[['Week total',fmt(st.tot,1)+' kWh','#ff9f1c','#ff4d6d',rupee(st.tot*blendRate())+' saved'],['Daily average',st.avg!=null?fmt(st.avg,2)+' kWh':'--','#3ab0ff','#7b5cff',st.avg!=null?fmt(st.avg/kWp(),2)+' kWh per kWp':''],
+      ['Best day',st.best?fmt(st.best.k,2)+' kWh':'--','#22d3a6','#1166cc',st.best?dShort(st.best.d):''],['vs last week',ch!=null?(ch>=0?'+':'')+fmt(ch,0)+'%':'--',ch!=null&&ch<0?'#ff5a6e':'#22d3a6',ch!=null&&ch<0?'#a033ff':'#11a0c8',prev.n?fmt(prev.tot,1)+' kWh before':'']]},
+    {t:'bars',title:'Daily production',labels:days.map(d=>parseYmd(d).toLocaleDateString('en-IN',{weekday:'short'})),values:days.map(d=>dK(d)||0),unit:'kWh',dec:2},
+    ...(splitLine(st)?[{t:'text',text:'By system: '+splitLine(st)}]:[])];
+  const text=`☀️ *${S.stationName}* — ${title}\nTotal: *${fmt(st.tot,1)} kWh* (${rupee(st.tot*blendRate())} saved)\nAverage: ${fmt(st.avg,2)} kWh/day${st.best?'\nBest: '+dShort(st.best.d)+' '+fmt(st.best.k,2)+' kWh':''}${st.worst&&st.n>1?'\nLowest: '+dShort(st.worst.d)+' '+fmt(st.worst.k,2)+' kWh':''}${ch!=null?'\nvs last week: '+(ch>=0?'+':'')+fmt(ch,0)+'%':''}${splitLine(st)?'\n'+splitLine(st):''}\n\n`+st.vals.map(v=>`• ${dShort(v.d)}: ${v.k!=null?fmt(v.k,2)+' kWh':'--'}`).join('\n');
+  return{title,blocks,text,name:'week-'+days[6]};}
+function monthReport(){const ym=(ST.selDate||todayStr()).slice(0,7);const days=periodDays('month');const st=periodStats(days);const name=parseYmd(ym+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const pm=new Date(+ym.slice(0,4),+ym.slice(5,7)-2,1);const pym=pm.getFullYear()+'-'+pad(pm.getMonth()+1);const prev=sumDaily(pym);
+  const blocks=[...monthBlocks(ym),...(splitLine(st)?[{t:'text',text:'By system: '+splitLine(st)}]:[]),...(prev?[{t:'text',text:'Previous month: '+fmt(prev,1)+' kWh'}]:[])];
+  const text=`☀️ *${S.stationName}* — ${name}\nTotal: *${fmt(st.tot,1)} kWh* (${rupee(st.tot*blendRate())} saved)\nAverage: ${fmt(st.avg,2)} kWh/day over ${st.n} days${st.best?'\nBest: '+dShort(st.best.d)+' '+fmt(st.best.k,2)+' kWh':''}${prev?'\nPrevious month: '+fmt(prev,1)+' kWh':''}${splitLine(st)?'\n'+splitLine(st):''}\n\n`+st.vals.filter(v=>v.k!=null).map(v=>`${parseYmd(v.d).getDate()}: ${fmt(v.k,1)}`).join(' · ');
+  return{title:name,blocks,text,name:'month-'+ym};}
+function yearReport(){const y=(ST.selDate||todayStr()).slice(0,4);const tot=sumDaily(y)||0;const ms=[];for(let m=1;m<=12;m++){const v=sumDaily(y+'-'+pad(m));if(v)ms.push([m,v]);}const best=ms.reduce((b,x)=>!b||x[1]>b[1]?x:b,null);
+  const text=`☀️ *${S.stationName}* — Year ${y}\nTotal: *${fmt(tot,0)} kWh* (${rupee(tot*blendRate())} saved)\nPer kWp: ${fmt(tot/kWp(),0)} kWh${best?'\nBest month: '+new Date(+y,best[0]-1,1).toLocaleDateString('en-IN',{month:'long'})+' '+fmt(best[1],0)+' kWh':''}\n\n`+ms.map(([m,v])=>`• ${new Date(+y,m-1,1).toLocaleDateString('en-IN',{month:'short'})}: ${fmt(v,0)} kWh`).join('\n');
+  return{title:'Year '+y,blocks:yearBlocks(y),text,name:'year-'+y};}
+function lifeReport(){const years=[...new Set(Object.keys(DAILY).map(d=>d.slice(0,4)))].sort();const life=ST.cur&&ST.cur.etot||(ST.station||{}).generationTotal||years.reduce((a,y)=>a+(sumDaily(y)||0),0);
+  const sv=ST.saved||{};const since=(ST.station&&ST.station.startOperatingTime)?fT(parseTime(ST.station.startOperatingTime)):(Object.keys(DAILY).sort()[0]||'');
+  const blocks=[{t:'tiles',cols:2,items:[['Lifetime energy',fmt(life,0)+' kWh','#ff9f1c','#ff4d6d',rupee(life*blendRate())+' saved'],['CO₂ avoided',sv.emissionReductionCO2!=null?fmt(sv.emissionReductionCO2,2)+' t':'--','#22d3a6','#1166cc','like '+(sv.treesPlanted!=null?fmt(sv.treesPlanted,0):'--')+' trees'],
+      ['Coal saved',sv.standardCoalSaved!=null?fmt(sv.standardCoalSaved,2)+' t':'--','#6b6f99','#3a3f6b',''],['Plant size',fmt(kWp(),2)+' kWp','#3ab0ff','#7b5cff',fmt(life/kWp(),0)+' kWh per kWp']]},
+    {t:'bars',title:'Energy per year',labels:years,values:years.map(y=>sumDaily(y)||0),unit:'kWh',dec:0,c1:'#7fe3ff',c2:'#3a6bff'}];
+  const text=`🌍 *${S.stationName}* — lifetime\nEnergy: *${fmt(life,0)} kWh* (${rupee(life*blendRate())} saved)\nCO₂ avoided: ${sv.emissionReductionCO2!=null?fmt(sv.emissionReductionCO2,2)+' t':'--'} · like ${sv.treesPlanted!=null?fmt(sv.treesPlanted,0):'--'} trees\nPlant: ${fmt(kWp(),2)} kWp${since?'\nData since: '+since:''}\n\n`+years.map(y=>`• ${y}: ${fmt(sumDaily(y)||0,0)} kWh`).join('\n');
+  return{title:'Lifetime',blocks,text,name:'lifetime'};}
+function splitReport(){const isT=(ST.selDate||todayStr())===todayStr();const body=$('srcBody')?$('srcBody').innerText:'';
+  const T=ST.invs.filter(x=>!x.pe),P=ST.invs.filter(x=>x.pe);const sum=(L,k)=>L.reduce((a,x)=>a+(x.dec[k]||0),0);const tk=sum(T,'eday'),pk=sum(P,'eday');
+  const blocks=[{t:'tiles',cols:2,items:[['Total today',fmt(tk+pk,2)+' kWh','#ff9f1c','#ff4d6d',fW(sum(ST.invs,'pac'))+' now'],['Plant size',fmt(kWp(),2)+' kWp','#3ab0ff','#7b5cff',''],
+      ['TSUN Smart',fmt(tk,2)+' kWh','#ffd54a','#ff8a2a',(tk+pk>0?fmt(tk/(tk+pk)*100,0)+'%':'')+(tsunKwp()?' · '+fmt(tk/tsunKwp(),2)+' kWh/kWp':'')],['Proergy',fmt(pk,2)+' kWh','#4ee6c8','#3a9bff',(tk+pk>0?fmt(pk/(tk+pk)*100,0)+'%':'')+(peKwp()?' · '+fmt(pk/peKwp(),2)+' kWh/kWp':'')]]},
+    {t:'bars',title:'Each inverter today',labels:ST.invs.map((x,i)=>'INV '+(i+1)),values:ST.invs.map(x=>x.dec.eday||0),unit:'kWh',dec:2,colors:ST.invs.map(x=>x.pe?'#3a9bff':'#ff9f1c')}];
+  const text=`☀️ *${S.stationName}* — production today\nTotal: *${fmt(tk+pk,2)} kWh*\nTSUN Smart (${T.length} inverters): ${fmt(tk,2)} kWh\nProergy (${P.length}): ${fmt(pk,2)} kWh\n\n`+ST.invs.map((x,i)=>`• INV ${i+1}${x.pe?' (Proergy)':''}: ${fmt(x.dec.eday,2)} kWh, now ${fW(x.dec.pac)}`).join('\n');
+  return{title:'Production by system',blocks,text,name:'by-system-'+todayStr()};}
+function panelReport(){const r=viewReading(ST.dayRec,null);const pv=(r.pv||[]).map((p,i)=>({n:'INV '+((p.inv??0)+1)+' PV'+((p.j??i)+1),day:p.day,w:p.p}));const best=Math.max(0,...pv.map(p=>p.day||0));
+  const blocks=[{t:'bars',title:'Energy per panel (kWh)',labels:pv.map(p=>p.n.replace('INV ','I').replace(' PV','P')),values:pv.map(p=>p.day||0),unit:'kWh',dec:2,c1:'#a7f070',c2:'#22a06b'},
+    {t:'rows',title:'Panels',rows:pv.map(p=>[p.day!=null&&best>0&&p.day<best*0.85?'#ffc233':'#22d3a6',p.n+' · '+fmt(p.day,2)+' kWh',(best>0&&p.day!=null?fmt(p.day/best*100,0)+'% of the best':'')+(p.w!=null?' · now '+fW(p.w):'')]),max:16}];
+  const text=`🔆 *${S.stationName}* — panels on ${dShort(ST.selDate)}\n`+pv.map(p=>`• ${p.n}: ${fmt(p.day,2)} kWh${best>0&&p.day!=null?' ('+fmt(p.day/best*100,0)+'%)':''}`).join('\n');
+  return{title:'Panels',blocks,text,name:'panels-'+ST.selDate};}
+function shareRep(rp,how){const cv=repCanvas(rp.title,(S.stationName||'')+' · '+fmt(kWp(),2)+' kWp',rp.blocks);
+  if(how==='img')shareImg(cv.toDataURL('image/png'),rp.name+'.png',rp.text);else if(how==='pdf')shareB64(makePdf([jpg(cv)]),rp.name+'.pdf','application/pdf',rp.text);else shareText(rp.text,how==='wa');}
+function openShare(tab){ST.shTab=tab;
+  const tabs=[['day','Day'],['week','Week'],['month','Month'],['year','Year'],['life','Lifetime'],['more','More']];
+  const head=`<h2 style="font-family:var(--f-disp);margin:0 0 8px">Share</h2><div class="seg shTabs">${tabs.map(([k,l])=>`<button data-t="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>`;
+  const B=(id,ic,bg,t,sub)=>`<button class="shbtn" id="${id}"><span class="ic" style="background:${bg}">${ic}</span><span><b>${t}</b><small>${sub}</small></span></button>`;
+  const trio=(what)=>B('pImg','🖼️','linear-gradient(135deg,#ffb300,#ff3d6e)','Image',what+' as a colourful card')+B('pWa','💬','linear-gradient(135deg,#25d366,#128c7e)','WhatsApp','The '+what.toLowerCase()+' as a message')+B('pPdf','📄','linear-gradient(135deg,#f857a6,#ff5a6e)','PDF','One page to print or e-mail')+B('pTxt','↗️','var(--card2)','Other apps','Text to any app');
+  let body='';
+  if(tab==='day'){const o=Object.assign({hero:1,curve:1,panels:1,grid:1,week:1,issues:1},JSON.parse(localStorage.getItem('ts_shareopt')||'{}'));ST.shO=o;
+    const sec=[['hero','Summary'],['curve','Power curve'],['panels','Panels'],['grid','Grid'],['week','Last 7 days'],['issues','Alarms']];
+    body=`<div class="hint">${dShort(ST.selDate)}</div><div class="lab" style="margin-top:6px">In the picture</div><div class="chips">${sec.map(([k,l])=>`<button class="chip" data-o="${k}" aria-pressed="${!!o[k]}">${l}</button>`).join('')}</div>`
+      +B('shImg','🖼️','linear-gradient(135deg,#ffb300,#ff3d6e)','Image','Daily card with the parts chosen above')+B('shAnim','🎞️','linear-gradient(135deg,#3ab0ff,#7b5cff)','Animation of the day','The day replayed (GIF)')
+      +B('shWa','💬','linear-gradient(135deg,#25d366,#128c7e)','WhatsApp','Day report as a message')+B('shYest','📅','linear-gradient(135deg,#22d3a6,#1166cc)',"Yesterday's report",'WhatsApp text for yesterday')+B('shTxt','↗️','var(--card2)','Other apps','Day report to any app');}
+  else if(tab==='week')body=`<div class="hint">7 days ending ${dShort(ST.selDate)}</div>`+trio('Week report');
+  else if(tab==='month')body=`<div class="hint">${parseYmd(ST.selDate).toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</div>`+trio('Month report');
+  else if(tab==='year')body=`<div class="hint">Year ${ST.selDate.slice(0,4)}</div>`+trio('Year report');
+  else if(tab==='life')body=`<div class="hint">Everything since the plant started</div>`+trio('Lifetime summary');
+  else body=(peOn()?B('xSplit','⚖️','linear-gradient(135deg,#ffd54a,#3a9bff)','Production by system','TSUN vs Proergy and each inverter'):'')+B('xPanels','🔆','linear-gradient(135deg,#a7f070,#22a06b)','Panels','Energy of every panel on '+dShort(ST.selDate))
+      +B('shMore','📊','linear-gradient(135deg,#f857a6,#7b5cff)','Alarms, grid, PDF, CSV','Alarm report, grid and outages, full PDF, spreadsheets');
+  openSheet(head+body+'<div class="hint" id="shMsg"></div>');
+  $('sheetBox').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openShare(b.dataset.t));
+  const on=(id,f)=>{const e=$(id);if(e)e.onclick=f;};
+  if(tab==='day'){const o=ST.shO;$('sheetBox').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{o[b.dataset.o]=o[b.dataset.o]?0:1;b.setAttribute('aria-pressed',!!o[b.dataset.o]);localStorage.setItem('ts_shareopt',JSON.stringify(o));});
+    const txt=()=>reportText(ST.selDate,ST.dayRec,ST.dayPts);
+    on('shWa',()=>shareText(txt(),true));on('shTxt',()=>shareText(txt(),false));
+    on('shYest',async()=>{const y=addDays(todayStr(),-1);const d=await dayData(y);shareText(reportText(y,d.rec,d.pts),true);});
+    on('shImg',()=>{const png=drawCard(o);shareImg(png,'solar-'+ST.selDate+'.png',txt());});
+    on('shAnim',async()=>{$('shMsg').textContent='Making the animation…';await sleep(30);try{const b64=await makeGif(p=>$('shMsg').textContent='Making the animation… '+p+'%');$('shMsg').textContent='';if(NB&&NB.shareImage)NB.shareImage(b64,'solar-day-'+ST.selDate+'.gif',txt());else{const a=document.createElement('a');a.href='data:image/gif;base64,'+b64;a.download='solar-day.gif';a.click();}}catch(e){$('shMsg').textContent=e.message;}});}
+  else if(tab!=='more'){const rp=()=>tab==='week'?weekReport():tab==='month'?monthReport():tab==='year'?yearReport():lifeReport();
+    on('pImg',()=>shareRep(rp(),'img'));on('pWa',()=>shareRep(rp(),'wa'));on('pPdf',()=>shareRep(rp(),'pdf'));on('pTxt',()=>shareRep(rp(),'txt'));}
+  else{on('shMore',()=>moreShare());on('xSplit',()=>shareRep(splitReport(),'img'));on('xPanels',()=>shareRep(panelReport(),'img'));}
+}
 function shareText(t,wa){if(NB&&NB.shareText)NB.shareText(t,wa);else if(wa)window.open('https://wa.me/?text='+encodeURIComponent(t));else navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('Copied'));}
 function shareImg(dataUrl,name,text){if(NB&&NB.shareImage)NB.shareImage(dataUrl.split(',')[1],name,text);else{const a=document.createElement('a');a.href=dataUrl;a.download=name;a.click();}}
 
@@ -1507,6 +1582,14 @@ $('dPrev').onclick=()=>setDate(addDays(ST.selDate,-1));$('dNext').onclick=()=>se
 $('dSel').onchange=e=>{if(e.target.value)setDate(e.target.value);};
 $('btnRefresh').onclick=()=>poll(true);
 $('inGo').onclick=doSignIn;$('inPass').onkeydown=e=>{if(e.key==='Enter')doSignIn();};
+$('acChange').onclick=()=>{$('acTsunEdit').hidden=false;$('acTsunBtns').hidden=true;$('acUser').value=S.user||'';$('acPass').value='';$('acMsg').textContent='';$('acPass').focus();};
+$('acCancel').onclick=()=>{$('acTsunEdit').hidden=true;$('acTsunBtns').hidden=false;$('acMsg').textContent='';};
+$('acSave').onclick=async()=>{const u=$('acUser').value.trim(),p=$('acPass').value;if(!u||!p){$('acMsg').textContent='Enter e-mail and password.';return;}
+  $('acMsg').textContent='Signing in to TSUN…';$('acSave').disabled=true;const old=TOK;
+  try{const h=await sha256hex(p);await login(u,h);const changed=u.toLowerCase()!==String(S.user||'').toLowerCase();S.user=u;S.pwHash=S.keep?h:'';saveS();$('acPass').value='';
+    $('acTsunEdit').hidden=true;$('acTsunBtns').hidden=false;$('acMsg').textContent='Saved. Signed in as '+u+'.';if(changed){S.stationId=null;S.devIds=[];saveS();await setupPlant(true);}await poll(true);}
+  catch(e){TOK=old;saveTok();$('acMsg').textContent=(e instanceof AuthErr?'TSUN did not accept these details: ':'')+e.message+' (your old login is still active)';}
+  finally{$('acSave').disabled=false;renderAcct();}};
 $('btnOut').onclick=()=>{TOK=null;saveTok();S.pwHash='';S.keep=false;saveS();ST.cur={};showSignIn(true);renderAll();};
 $('stationSel').onchange=async e=>{const st=ST.stations.find(s=>String(s.id??s.stationId)===e.target.value);S.stationId=e.target.value;S.stationName=st?(st.name||st.stationName):'';S.devIds=[];S.histTpl=null;S.monTpl=null;S.alTpl=null;S.autoAt=0;saveS();await setupPlant(true).catch(er=>toast(er.message));poll(true);};
 $('histSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.hist=b.dataset.k;saveS();renderHist();};
@@ -1790,7 +1873,7 @@ function repCanvas(title,sub,blocks){
       if(b.rows.length>(b.max||14)){x.fillStyle=PAL.i3;x.font=F(24);x.fillText('+ '+(b.rows.length-(b.max||14))+' more',56,y+20);y+=40;}y+=10;}
     else if(b.t==='text'){x.fillStyle=PAL.ink;x.font=F(28);String(b.text).split('\n').forEach(l=>{x.fillText(l,56,y+28);y+=40;});y+=10;}
   }
-  y+=30;x.fillStyle=PAL.i3;x.font=F(24);x.fillText((S.stationName||'TSUN Solar')+' · TSUN microinverter · '+fmt(kWp(),2)+' kWp · '+fT(Date.now()),56,y);y+=40;
+  y+=30;x.fillStyle=PAL.i3;x.font=F(24);x.fillText((S.stationName||'Solar Monitor')+' · Solar Monitor · '+fmt(kWp(),2)+' kWp · '+fT(Date.now()),56,y);y+=40;
   const o=document.createElement('canvas');o.width=W;o.height=y;o.getContext('2d').drawImage(cv,0,0);return o;
 }
 const LVCOL=['#6aa8ff','#ffc233','#ff5a6e'];
@@ -1908,7 +1991,10 @@ function renderSrc(){const c=$('srcCard');if(!c)return;if(!peOn()){c.hidden=true
      <span class="sub2">${isToday&&x.w!=null?'now '+fW(x.w)+' · ':''}${x.k!=null&&x.kwp?fmt(x.k/x.kwp,2)+' kWh/kWp':''}${isToday&&x.life!=null?' · lifetime '+fmt(x.life,0)+' kWh':''}</span></div>`).join('')}</div>
    ${isToday&&ST.invs.length?`<div class="srcInv">${ST.invs.map((x,i)=>`<span class="${x.pe?'t2':'t1'}"><em>INV ${i+1}</em>${fmt(x.dec.eday,2)} kWh<small>${fW(x.dec.pac)}</small></span>`).join('')}</div>`:''}
    ${!kP?'<div class="hint" style="margin-top:6px">Tip: enter the Proergy panels in Settings to compare kWh per kWp.</div>':''}`;}
-function renderV3(){try{renderSrc();}catch(e){log('split view: '+e.message);}try{renderPe();}catch(e){log('proergy view: '+e.message);}try{renderAlm();}catch(e){log('alarms view: '+e.message);}try{renderAllData();}catch(e){log('data view: '+e.message);}renderGO().catch(e=>log('grid view: '+e.message));}
+function renderAcct(){if(!$('acTsun'))return;const ok=!!TOK;
+  $('acTsun').innerHTML=`<span>Signed in as</span><b>${esc(S.user||'--')}</b><span>Status</span><b style="color:${ok?'var(--good)':'var(--bad)'}">${ok?'connected':'signed out'}</b><span>Plant</span><b>${esc(S.stationName||'--')}</b><span>Inverters</span><b>${S.devIds.length}</b><span>Remember login</span><b>${S.keep?'yes':'no'}</b>`;
+  $('acctSum').textContent=(ok?'TSUN ✓':'TSUN ✗')+(peOn()?' · Proergy ✓':'');}
+function renderV3(){try{renderAcct();}catch(e){}try{renderSrc();}catch(e){log('split view: '+e.message);}try{renderPe();}catch(e){log('proergy view: '+e.message);}try{renderAlm();}catch(e){log('alarms view: '+e.message);}try{renderAllData();}catch(e){log('data view: '+e.message);}renderGO().catch(e=>log('grid view: '+e.message));}
 
 $('goSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.goDays=Number(b.dataset.d);ST.goN=20;localStorage.setItem('ts_godays',ST.goDays);renderGO();});
 $('goLoad').onclick=async()=>{$('goLoad').disabled=true;try{const n=await loadGridDays(ST.goDays,t=>$('goMsg').textContent=t);$('goMsg').textContent=n?'Loaded '+n+' day'+(n>1?'s':'')+'.':'TSUN had no voltage history for those days.';}catch(e){$('goMsg').textContent=e.message;}$('goLoad').disabled=false;renderGO();};
@@ -2136,22 +2222,24 @@ mergePeAlarms();
 /* settings card */
 function renderPe(){const el=$('peBox');if(!el)return;
   /* only rebuild when something changed, so typing in the fields is never interrupted */
-  const sig=peOn()?JSON.stringify([S.pe.user,S.pe.site,S.pe.stationName,peDevs()]):'form';
+  const sig=peOn()&&!ST.peEdit?JSON.stringify([S.pe.user,S.pe.site,S.pe.stationName,peDevs()]):'form'+(ST.peEdit?'e':'');
   if(el.dataset.sig===sig)return;const busy=$('peMsg')&&$('peMsg').textContent;el.dataset.sig=sig;
-  if(!peOn()){el.innerHTML=`<p class="hint">Sign in with the Proergy app's email and password to add its inverters to this plant.</p>
+  if(!peOn()||ST.peEdit){el.innerHTML=`<p class="hint">${ST.peEdit?'Enter the new Proergy login. The current one stays active until this one works.':'Sign in with the Proergy app\'s e-mail and password to add its inverter to this plant.'}</p>
     <label class="kwp"><span class="hint">Proergy email or phone</span><input class="fld" id="peUser" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
-    <label class="kwp"><span class="hint">Proergy password</span><input class="fld" id="pePass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
-    <div class="bar"><button class="btn sm" id="peGo">Connect Proergy</button></div><div class="hint" id="peMsg"></div>`;
+    <label class="kwp"><span class="hint">Proergy password</span><span class="pw"><input class="fld" id="pePass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="eye" data-for="pePass" aria-label="Show password">👁</button></span></label>
+    <div class="bar"><button class="btn sm primary" id="peGo">${ST.peEdit?'Save and sign in':'Connect Proergy'}</button>${ST.peEdit?'<button class="btn sm" id="peCancel">Cancel</button>':''}</div><div class="hint" id="peMsg"></div>`;
+    if(ST.peEdit){$('peUser').value=S.pe.user||'';$('peCancel').onclick=()=>{ST.peEdit=false;el.dataset.sig='';renderPe();};}
     $('peGo').onclick=async()=>{const u=$('peUser').value.trim(),p=$('pePass').value;if(!u||!p){$('peMsg').textContent='Enter email and password.';return;}$('peMsg').textContent='Signing in to Proergy…';
-      try{await peConnect(u,p);$('peMsg').textContent='';toast('Proergy connected: '+peDevs().length+' inverter(s)');S.pe.since=addDays(todayStr(),-400);saveS();await poll(true);peHistory(true).catch(()=>{});}
-      catch(e){const m=String(e.message);$('peMsg').textContent=/login\.fail|password|credential|用户名|密码/i.test(m)?'Proergy did not accept this email/phone and password ('+m+'). Use exactly what you type in the Proergy app; phone numbers without +91.':'Proergy: '+m;}};return;}
+      const oldPe=JSON.stringify(S.pe),oldTok=PET;try{await peConnect(u,p);ST.peEdit=false;el.dataset.sig='';renderPe();toast('Proergy connected: '+peDevs().length+' inverter(s)');S.pe.since=addDays(todayStr(),-400);saveS();await poll(true);peHistory(true).catch(()=>{});}
+      catch(e){if(ST.peEdit){S.pe=JSON.parse(oldPe);PET=oldTok;savePET();saveS();}const m=String(e.message);$('peMsg').textContent=/login\.fail|password|credential|用户名|密码/i.test(m)?'Proergy did not accept this email/phone and password ('+m+'). Use exactly what you type in the Proergy app; phone numbers without +91.':'Proergy: '+m;}};return;}
   el.innerHTML=`<div class="dv"><span>Account</span><b>${esc(S.pe.user)}</b><span>Server</span><b>${esc((S.pe.site||'').replace('https://',''))}</b><span>Plant</span><b>${esc(S.pe.stationName||'--')}</b>
     ${peDevs().map((d,i)=>`<span>Inverter ${S.devIds.length+i+1}</span><b>${esc(d.name)} · ${esc(d.sn)}</b>`).join('')}</div>
     <div class="row2" style="margin-top:8px"><label class="kwp"><span class="hint">Proergy panels</span><input class="fld" type="number" id="pePanels" inputmode="numeric" value="${S.pe.panels||''}" placeholder="${(ST.invs.find(x=>x.pe)||{dec:{pv:[]}}).dec.pv.length||2}"></label><label class="kwp"><span class="hint">Watts per panel</span><input class="fld" type="number" id="pePanelW" inputmode="numeric" value="${S.pe.panelW||''}" placeholder="600"></label></div>
     <div class="hint" id="peSize">${S.pe.kwp?'Proergy size '+fmt(S.pe.kwp,2)+' kWp · plant total '+fmt(kWp(),2)+' kWp':'Enter the panels on the Proergy inverter to include them in the plant size.'}</div>
-    <div class="bar" style="margin-top:6px"><button class="btn sm" id="peRe">Refresh</button><button class="btn sm" id="peHist">Load history</button><button class="btn sm" id="peOff">Disconnect</button></div><div class="hint" id="peMsg">${esc(busy||'')}</div>`;
+    <div class="bar" style="margin-top:6px"><button class="btn sm" id="peChg">Change login</button><button class="btn sm" id="peRe">Refresh</button><button class="btn sm" id="peHist">Load history</button><button class="btn sm" id="peOff">Disconnect</button></div><div class="hint" id="peMsg">${esc(busy||'')}</div>`;
   const setSz=()=>{const n=Number($('pePanels').value),w=Number($('pePanelW').value);if(n>0&&w>0){S.pe.panels=n;S.pe.panelW=w;S.pe.kwp=n*w/1000;S.pe.kwpSet=true;saveS();sizeNote();$('peSize').textContent='Proergy size '+fmt(S.pe.kwp,2)+' kWp · plant total '+fmt(kWp(),2)+' kWp';try{renderAll();}catch(e){}}};
   $('pePanels').onchange=setSz;$('pePanelW').onchange=setSz;
+  $('peChg').onclick=()=>{ST.peEdit=true;el.dataset.sig='';renderPe();};
   $('peRe').onclick=async()=>{$('peMsg').textContent='Refreshing…';try{await peSetup(true);await poll(true);$('peMsg').textContent='';}catch(e){$('peMsg').textContent=e.message;}};
   $('peHist').onclick=async()=>{$('peMsg').textContent='Loading Proergy history…';try{const n=await peHistory(true);$('peMsg').textContent=n?n+' days loaded.':'Proergy gave no daily history (send diagnostics).';}catch(e){$('peMsg').textContent=e.message;}};
   $('peOff').onclick=()=>{S.pe=null;PET=null;savePET();saveS();ST.peAlm=[];ALM=ALM.filter(a=>a.src!=='Proergy');Object.keys(DEVINFO).filter(k=>k.startsWith('pe:')).forEach(k=>delete DEVINFO[k]);saveDev();syncSize();renderAll();poll(true);};}
