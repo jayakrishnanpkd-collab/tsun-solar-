@@ -305,8 +305,10 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
     <label class="ck"><input type="checkbox" id="sNotify"> Phone notifications for alarms</label>
     <label class="ck"><input type="checkbox" id="sEvening"> Daily report at sunset</label>
     <label class="ck"><input type="checkbox" id="sBg"> Keep running in the background (records the full day)</label>
+    <div class="lab" style="margin-top:12px">Proergy inverters (newer series)</div>
+    <div id="peBox" style="margin:6px 0"></div>
     <div class="lab" style="margin-top:12px">Grid limits</div>
-    <label class="ck"><input type="checkbox" id="sLimTsun"> Use the protection limits set in the inverters (read from TSUN)</label>
+    <label class="ck"><input type="checkbox" id="sLimTsun"> Use the protection limits set in the inverters (read from TSUN and Proergy)</label>
     <div class="dv" id="limTbl" style="margin:6px 0"></div>
     <div class="row2">
       <label class="kwp"><span class="hint">Trip above grid V</span><input class="fld" type="number" id="sGHi" inputmode="decimal"></label><label class="kwp"><span class="hint">Trip below grid V</span><input class="fld" type="number" id="sGLo" inputmode="decimal"></label><label class="kwp"><span class="hint">Restart limit V</span><input class="fld" type="number" id="sVwarn" inputmode="decimal"></label>
@@ -334,7 +336,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='3.1';
+const APP_VER='3.2';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -364,7 +366,7 @@ const saveS=()=>localStorage.setItem('ts_set',JSON.stringify(S));
 let TOK=JSON.parse(localStorage.getItem('ts_tok')||'null');
 const saveTok=()=>localStorage.setItem('ts_tok',JSON.stringify(TOK));
 let DAILY=JSON.parse(localStorage.getItem('ts_daily')||'{}'); // date -> {kwh, src, pv:[..]}
-const saveDaily=()=>localStorage.setItem('ts_daily',JSON.stringify(DAILY));
+const saveDaily=()=>{try{peMergeDaily();}catch(e){}localStorage.setItem('ts_daily',JSON.stringify(DAILY));};
 let EVENTS=JSON.parse(localStorage.getItem('ts_events')||'[]');
 const saveEvents=()=>localStorage.setItem('ts_events',JSON.stringify(EVENTS.slice(-300)));
 let DEVINFO=JSON.parse(localStorage.getItem('ts_dev')||'{}'); // deviceId -> {fields:[...], t}
@@ -559,6 +561,7 @@ async function poll(manual){
       catch(e){if(e instanceof AuthErr)throw e;log('device '+d.id+': '+e.message);const c=DEVINFO[d.id];if(c)ST.invs.push({dev:d,fields:c.fields,dec:decode(c.fields),stale:true});}
     }
     saveDev();
+    if(typeof peOn==='function'&&peOn()){try{await pePoll();}catch(e){log('Proergy: '+e.message);}}
     if(S.devIds[0]&&(!ST.signalAt||Date.now()-ST.signalAt>30*60000)){try{const c=await TS.comm(S.devIds[0].id);ST.comm=c;const sig=c.map(x=>num(x.signalIntensity)).find(v=>v!=null);ST.signal=sig??null;ST.signalAt=Date.now();}catch(e){if(e instanceof AuthErr)throw e;}}
     await record(today);
     if(!fetching&&ST.goAuto!==today&&S.devIds.length){ST.goAuto=today;loadGridDays(7).then(n=>{if(n)renderGO();}).catch(()=>{});}
@@ -603,10 +606,11 @@ async function record(date){
 }
 
 /* ================= weather, sun, expected output ================= */
-const kWp=()=>{if(!S.kwpManual&&S.stationKwp)return S.stationKwp;return(Number(S.panelW)||0)*(Number(S.panels)||0)/1000||S.stationKwp||1;};
+const peKwp=()=>(S.pe&&S.pe.user&&S.pe.kwp)||0;
+const kWp=()=>{if(!S.kwpManual&&S.stationKwp)return S.stationKwp+peKwp();return(Number(S.panelW)||0)*(Number(S.panels)||0)/1000||S.stationKwp||1;};
 /* plant size: read from TSUN (installedCapacity + number of PV inputs), user can override in Settings */
-function syncSize(){if(S.kwpManual)return;const n=S.pvInputs||Number(S.panels)||0;if(n)S.panels=n;if(S.stationKwp&&n)S.panelW=Math.round(S.stationKwp*1000/n);}
-function sizeNote(){const e=$('sizeNote');if(!e)return;const t=S.stationKwp?fmt(S.stationKwp,2)+' kWp':null;
+function syncSize(){if(S.kwpManual)return;const n=S.pvInputs||Number(S.panels)||0;if(n)S.panels=n;if(S.stationKwp&&n)S.panelW=Math.round((S.stationKwp+peKwp())*1000/n);}
+function sizeNote(){const e=$('sizeNote');if(!e)return;const t=S.stationKwp?fmt(S.stationKwp+peKwp(),2)+' kWp'+(peKwp()?' (TSUN '+fmt(S.stationKwp,2)+' + Proergy '+fmt(peKwp(),2)+')':''):null;
   if(S.kwpManual){e.textContent='Your setting: '+S.panels+' × '+S.panelW+' W = '+fmt(kWp(),2)+' kWp'+(t?' (TSUN says '+t+')':'');$('sizeReset').hidden=!S.stationKwp;}
   else{e.textContent=t?'From TSUN: '+t+' · '+S.panels+' panels of about '+S.panelW+' W. Change the fields above to correct it.':'Plant size not read from TSUN yet.';$('sizeReset').hidden=true;}}
 const ratedW=()=>ST.cur.rated||(ST.invs[0]&&ST.invs[0].dec.rated)||null;
@@ -1160,7 +1164,7 @@ function alertBodyFromSchema(sw){
 }
 /* send everything needed to check the connection, with the password and tokens removed */
 async function diagnostics(){
-  toast('Collecting diagnostics…',4000);const out={app:APP_VER,alarmRaw:ST.almRaw||null,alarmDetailRaw:ST.almDetRaw||null,when:new Date().toString(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,templates:{day:S.histTpl,month:S.monTpl,alarm:S.alTpl},calls:[]};
+  toast('Collecting diagnostics…',4000);const out={app:APP_VER,proergy:S.pe?{user:S.pe.user?S.pe.user.replace(/^(.{2}).*(@.*)?$/,'$1…$2'):null,site:S.pe.site,stationId:S.pe.stationId,devs:(S.pe.devs||[]).map(d=>({type:d.type,name:d.name,sn:'…'+String(d.sn).slice(-4)})),kwp:S.pe.kwp,monTry:S.pe.monTry}:null,proergyRaw:typeof PERAW!=='undefined'?Object.fromEntries(Object.entries(PERAW).map(([k,v])=>[k,mask(v)])):null,proergyStations:ST.peStations||null,proergyDevices:ST.peDevList||null,proergyStat:ST.peStat||null,alarmRaw:ST.almRaw||null,alarmDetailRaw:ST.almDetRaw||null,when:new Date().toString(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,templates:{day:S.histTpl,month:S.monTpl,alarm:S.alTpl},calls:[]};
   const grab=async(label,m,p,b)=>{try{const r=await apiRaw(m,p,b);out.calls.push({label,m,p,status:r.status,body:mask(r.text).slice(0,6000)});}catch(e){out.calls.push({label,p,error:e.message});}};
   if(S.stationId){const y=addDays(todayStr(),-1),d=parseYmd(todayStr()),dy=parseYmd(y);
     await grab('stations','POST','/station-s/station/query/list?page=1&size=20',{region:{nationId:null,level1:null,level2:null,level3:null,level4:null,level5:null},returnTag:true,powerTypeList:null});
@@ -1261,7 +1265,7 @@ async function loadDevHist(date,force){
   const own=(rec.samples||[]).filter(s=>s.src!=='tsun');
   const s=await devHistDay(date).catch(e=>{if(e instanceof AuthErr)throw e;return null;});
   rec.devHistAt=Date.now();
-  if(s&&s.length){const ownB=new Set(own.map(x=>Math.round(x.t/300000)));rec.samples=[...own,...s.filter(x=>!ownB.has(Math.round(x.t/300000)))].sort((a,b)=>a.t-b.t);}
+  if(s&&s.length){const ownB=new Set(own.map(x=>Math.round(x.t/300000)));rec.samples=[...own,...s.filter(x=>!ownB.has(Math.round(x.t/300000)))].sort((a,b)=>a.t-b.t);try{peAddTo(rec);}catch(e){}}
   await putDay(rec);return rec;
 }
 
@@ -1502,7 +1506,7 @@ let ALSEEN={};try{ALSEEN=JSON.parse(localStorage.getItem('ts_alseen')||'{}');}ca
 ST.almTab='all';ST.almLv=-1;ST.almN=15;ST.goDays=Number(localStorage.getItem('ts_godays')||7);ST.allTab='cmp';
 const fT=t=>t?new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}):'--';
 const fDur=m=>m==null?'--':m<1?'<1 min':m<60?Math.round(m)+' min':m<1440?Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0')+' min':fmt(m/1440,1)+' days';
-const invNo=sn=>{const i=S.devIds.findIndex(d=>d.sn&&sn&&String(d.sn)===String(sn));return i>=0?i+1:null;};
+const invNo=sn=>{const i=allDevs().findIndex(d=>d.sn&&sn&&String(d.sn)===String(sn));return i>=0?i+1:null;};
 const devTypeName=t=>({15:'Microinverter',18:'Datalogger',16:'PV input'})[Number(t)]||'Device';
 function scalars(o){const r={};if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if(v!=null&&v!==''&&typeof v!=='object')r[k]=v;return r;}
 
@@ -1644,7 +1648,7 @@ function renderAlm(){
   $('almBadge').innerHTML=open.length?`<span class="badge">${open.length}</span>`:(ALM.length||ST.almAt?'<span class="badge ok">✓</span>':'');
   $('almList').innerHTML=L.length?L.slice(0,ST.almN).map(a=>{const n=invNo(a.sn);const dur=a.a?((a.open?Date.now():(a.b||a.a))-a.a)/60000:null;
     return`<button class="alm lv${a.lvl}" data-id="${esc(a.id)}"><div class="r1"><span class="lvp ${LVC[a.lvl]}">${LVN[a.lvl]}</span><b>${esc(a.name)}</b><span class="stp ${a.open?'ing':'res'}">${a.open?'Alerting':'Restored'}</span></div>
-    <div class="r2">${devTypeName(a.dt)}${n?' '+n:''} · ${esc(a.sn||'--')}</div><div class="r2">${fT(a.a)} – ${a.open?'now':fT(a.b)} · ${fDur(dur)}</div></button>`;}).join('')+(L.length>ST.almN?`<button class="btn sm" id="almMore">Show more (${L.length-ST.almN})</button>`:'')
+    <div class="r2">${a.src==='Proergy'?'<span class="sp" style="padding:0 6px">Proergy</span> ':''}${devTypeName(a.dt)}${n?' '+n:''} · ${esc(a.sn||'--')}</div><div class="r2">${fT(a.a)} – ${a.open?'now':fT(a.b)} · ${fDur(dur)}</div></button>`;}).join('')+(L.length>ST.almN?`<button class="btn sm" id="almMore">Show more (${L.length-ST.almN})</button>`:'')
     :`<p class="note">${ST.almAt||ALM.length?'No alarms here. Same as TSUN: '+(ST.almTab==='ing'?'nothing alerting now.':'none in this period.'):'Alarms load after sign-in.'}</p>`;
   $('almTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.almTab=b.dataset.k;ST.almN=15;renderAlm();});
   $('almLv').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.almLv=Number(b.dataset.l);ST.almN=15;renderAlm();});
@@ -1706,12 +1710,12 @@ const nice=k=>String(k).replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/_/g,' ').
 function niceVal(k,v){if(typeof v==='boolean')return v?'Yes':'No';if(typeof v==='number'&&/time|date|day$/i.test(k)&&v>1e9)return fT(parseTime(v));return String(v);}
 function kvRows(o,skip){return Object.entries(scalars(o)).filter(([k])=>!(skip&&skip.test(k))).map(([k,v])=>`<span>${esc(nice(k))}</span><b>${esc(niceVal(k,v))}</b>`).join('');}
 function renderAllData(){
-  if(!$('allBody'))return;const tabs=[['cmp','Compare'],['plant','Plant'],...S.devIds.map((d,i)=>['inv'+i,'Inverter '+(i+1)]),['log','Datalogger']];
+  if(!$('allBody'))return;const tabs=[['cmp','Compare'],['plant','Plant'],...allDevs().map((d,i)=>['inv'+i,'Inverter '+(i+1)+(d.src==='pe'?' (Proergy)':'')]),['log','Datalogger']];
   if(!tabs.some(t=>t[0]===ST.allTab))ST.allTab='cmp';
   $('allSeg').innerHTML=tabs.map(([k,l])=>`<button class="chip" data-k="${k}" aria-pressed="${ST.allTab===k}">${l}</button>`).join('');
   $('allSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.allTab=b.dataset.k;renderAllData();});
   let h='';const tab=ST.allTab;
-  if(tab==='cmp'){const inv=S.devIds.map((d,i)=>{const live=ST.invs.find(x=>x.dev&&x.dev.id===d.id);const c=DEVINFO[d.id];const dec=live?live.dec:(c?decode(c.fields):{});return{i,d,dec,c};});
+  if(tab==='cmp'){const inv=allDevs().map((d,i)=>{const live=ST.invs.find(x=>x.dev&&x.dev.id===d.id);const c=DEVINFO[d.id];const dec=live?live.dec:(c?decode(c.fields):{});return{i,d,dec,c};});
     const pvk=(dec,j)=>dec.pv&&dec.pv[j]?dec.pv[j]:{};
     const rows=[['Status',x=>x.dec.status||'--'],['Power now',x=>fW(x.dec.pac)],['Today',x=>fmt(x.dec.eday,2)+' kWh'],['Lifetime',x=>fmt(x.dec.etot,0)+' kWh'],['PV1 power',x=>fW(pvk(x.dec,0).p)],['PV1 voltage',x=>fmt(pvk(x.dec,0).v,1)+' V'],['PV2 power',x=>fW(pvk(x.dec,1).p)],['PV2 voltage',x=>fmt(pvk(x.dec,1).v,1)+' V'],
       ['PV1 today',x=>fmt(pvk(x.dec,0).day,2)+' kWh'],['PV2 today',x=>fmt(pvk(x.dec,1).day,2)+' kWh'],['Grid',x=>fmt(x.dec.vac,1)+' V'],['Frequency',x=>fmt(x.dec.freq,2)+' Hz'],['Temperature',x=>fmt(x.dec.temp,1)+' °C'],['Rated',x=>fW(x.dec.rated)],['Serial',x=>x.d.sn||'--'],['Alarms (period)',x=>String(ALM.filter(a=>a.sn===x.d.sn).length)],['Data time',x=>x.c&&x.c.dt?hm(x.c.dt):'--']];
@@ -1723,9 +1727,9 @@ function renderAllData(){
     if(ST.flow&&typeof ST.flow==='object')h+=`<div class="lab" style="margin-top:10px">Live flow</div><div class="dv">${kvRows(ST.flow,/systemId/)}</div>`;}
   else if(tab==='log'){const lg=(ST.devices||[]).filter(d=>Number(d.deviceType)===18);h=lg.length?lg.map(d=>`<div class="dv">${kvRows(d,/^(batteries|firmwares)$/)}</div>`).join('<hr>'):'<p class="note">No datalogger listed.</p>';
     if(ST.comm&&ST.comm.length)h+=`<div class="lab" style="margin-top:10px">Communication</div>`+ST.comm.map(c=>`<div class="dv">${kvRows(c)}</div>`).join('<hr>');}
-  else{const i=Number(tab.slice(3));const d=S.devIds[i];const c=d&&DEVINFO[d.id];if(!c){h='<p class="note">No data from this inverter yet.</p>';}
+  else{const i=Number(tab.slice(3));const d=allDevs()[i];const c=d&&DEVINFO[d.id];if(!c){h='<p class="note">No data from this inverter yet.</p>';}
     else{const cats={};c.fields.forEach(f=>{(cats[f.cat||'Other']=cats[f.cat||'Other']||[]).push(f);});
-      h=`<p class="hint">All ${c.fields.length} values TSUN sends for ${esc(d.sn)}, read ${fT(c.t)}.</p>`+Object.entries(cats).map(([k,L])=>`<details class="set" ${k===Object.keys(cats)[0]?'open':''}><summary class="lab" style="margin:8px 0 4px">${esc(k)} (${L.length}) ▾</summary><div class="dv">${L.map(f=>`<span>${esc(f.key)}</span><b>${esc(f.value)}${f.unit?' '+esc(f.unit):''}</b>`).join('')}</div></details>`).join('');}}
+      h=`<p class="hint">All ${c.fields.length} values ${d.src==='pe'?'Proergy':'TSUN'} sends for ${esc(d.sn)}, read ${fT(c.t)}.</p>`+Object.entries(cats).map(([k,L])=>`<details class="set" ${k===Object.keys(cats)[0]?'open':''}><summary class="lab" style="margin:8px 0 4px">${esc(k)} (${L.length}) ▾</summary><div class="dv">${L.map(f=>`<span>${esc(d.src==='pe'?nice(f.key):f.key)}</span><b>${esc(niceVal(f.key,f.value))}${f.unit?' '+esc(f.unit):''}</b>`).join('')}</div></details>`).join('');}}
   $('allBody').innerHTML=h;
 }
 function allDataText(){const L=[`TSUN data for ${S.stationName} at ${fT(Date.now())}`,''];const st=scalars(ST.station||{});L.push('PLANT');Object.entries(st).forEach(([k,v])=>L.push(nice(k)+': '+niceVal(k,v)));
@@ -1846,7 +1850,7 @@ issues=function(rec){const out=_issues0(rec);try{
   const open=ALM.filter(a=>a.open);if(open.length&&!out.some(x=>/TSUN (shows an active alarm|alarm)/.test(x.t)))out.push({c:open.some(a=>a.lvl===2)?'bad':'warn',t:`TSUN alarm: ${open[0].name}${open.length>1?' (+'+(open.length-1)+' more)':''}`,s:'See the Alarms card for details.'});
 }catch(e){}return out;};
 
-function renderV3(){try{renderAlm();}catch(e){log('alarms view: '+e.message);}try{renderAllData();}catch(e){log('data view: '+e.message);}renderGO().catch(e=>log('grid view: '+e.message));}
+function renderV3(){try{renderPe();}catch(e){log('proergy view: '+e.message);}try{renderAlm();}catch(e){log('alarms view: '+e.message);}try{renderAllData();}catch(e){log('data view: '+e.message);}renderGO().catch(e=>log('grid view: '+e.message));}
 
 $('goSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.goDays=Number(b.dataset.d);ST.goN=20;localStorage.setItem('ts_godays',ST.goDays);renderGO();});
 $('goLoad').onclick=async()=>{$('goLoad').disabled=true;try{const n=await loadGridDays(ST.goDays,t=>$('goMsg').textContent=t);$('goMsg').textContent=n?'Loaded '+n+' day'+(n>1?'s':'')+'.':'TSUN had no voltage history for those days.';}catch(e){$('goMsg').textContent=e.message;}$('goLoad').disabled=false;renderGO();};
@@ -1858,7 +1862,7 @@ $('almDays').value=String(S.almDays||90);$('almDays').onchange=async e=>{S.almDa
 $('allShare').onclick=()=>shareText(allDataText(),false);
 
 function limRows(){const L=tsunLim();const man=!!S.limManual;const R=[];
-  R.push(['Source',man?'Your own limits (Settings)':L?'TSUN protection settings of '+L.n+' inverter'+(L.n>1?'s':'')+(L.differ?' (they differ; strictest used)':''):'Defaults (TSUN not read yet)']);
+  R.push(['Source',man?'Your own limits (Settings)':L?'Protection settings of '+L.n+' inverter'+(L.n>1?'s':'')+(L.differ?' (they differ; strictest used)':''):'Defaults (TSUN not read yet)']);
   R.push(['Trips above',gHi()+' V'+(!man&&L&&L.ovT?' (after '+L.ovT+' s)':'')]);
   if(!man&&L&&L.ov10)R.push(['10-minute average limit',L.ov10+' V']);
   R.push(['Trips below',gLo()+' V'+(!man&&L&&L.uvT?' (after '+L.uvT+' s)':'')]);
@@ -1871,6 +1875,195 @@ function limRows(){const L=tsunLim();const man=!!S.limManual;const R=[];
 const _renderGO0=renderGO;renderGO=async function(){await _renderGO0();if($('goLim')){$('goLim').innerHTML=limRows().map(r=>`<span>${r[0]}</span><b>${esc(r[1])}</b>`).join('');$('goLimSrc').textContent=S.limManual?'(yours)':'(from TSUN)';}};
 $('sLimTsun').onchange=e=>{S.limManual=!e.target.checked;if(S.limManual){S.gHi=S.gHi||gHi();S.gLo=S.gLo||gLo();S.vWarn=S.vWarn||250;}saveS();renderAll();};
 if(!S.lim31){S.lim31=true;S.limManual=false;saveS();}
+/* ================= Proergy cloud (TSUN's newer platform, used by the newer inverter series) ================= */
+/* Same calls as the official Proergy app 1.1.4: pig-style OAuth with AES-128-CFB password, then /api/biz/... */
+const AES128=(()=>{const S=new Uint8Array(256);let p=1,q=1;const R=(x,s)=>((x<<s)|(x>>>(8-s)))&255;
+  do{p=(p^(p<<1)^(p&0x80?0x1b:0))&255;q^=q<<1;q^=q<<2;q^=q<<4;q&=255;if(q&0x80)q^=0x09;S[p]=(q^R(q,1)^R(q,2)^R(q,3)^R(q,4)^0x63)&255;}while(p!==1);S[0]=0x63;
+  const xt=a=>((a<<1)^(a&0x80?0x1b:0))&255;
+  function expand(k){const w=new Uint8Array(176);w.set(k);let rc=1;for(let i=16;i<176;i+=4){let t=w.slice(i-4,i);if(i%16===0){t=new Uint8Array([S[t[1]]^rc,S[t[2]],S[t[3]],S[t[0]]]);rc=xt(rc);}for(let j=0;j<4;j++)w[i+j]=w[i-16+j]^t[j];}return w;}
+  function enc(w,inp){const s=new Uint8Array(16);for(let i=0;i<16;i++)s[i]=inp[i]^w[i];
+    for(let r=1;r<=10;r++){const t=new Uint8Array(16);for(let c=0;c<4;c++)for(let row=0;row<4;row++)t[c*4+row]=S[s[((c+row)%4)*4+row]];
+      if(r<10)for(let c=0;c<4;c++){const a=t.slice(c*4,c*4+4);const all=a[0]^a[1]^a[2]^a[3];for(let i=0;i<4;i++)t[c*4+i]=a[i]^all^xt(a[i]^a[(i+1)%4]);}
+      for(let i=0;i<16;i++)s[i]=t[i]^w[r*16+i];}return s;}
+  return{cfbB64(plain,key){const k=new TextEncoder().encode(key).slice(0,16);const w=expand(k);const p=new TextEncoder().encode(plain);const out=new Uint8Array(p.length);let fb=k;
+    for(let i=0;i<p.length;i+=16){const ks=enc(w,fb);const n=Math.min(16,p.length-i);for(let j=0;j<n;j++)out[i+j]=p[i+j]^ks[j];fb=out.slice(i,i+16);}
+    let b='';out.forEach(x=>b+=String.fromCharCode(x));return btoa(b);}};})();
+const PE_SITES=['https://hms.proergypower.com','https://hms-eu.proergypower.com'];
+let PET=null;try{PET=JSON.parse(localStorage.getItem('ts_petok')||'null');}catch(e){}
+const savePET=()=>localStorage.setItem('ts_petok',JSON.stringify(PET));
+let PEDAY={};try{PEDAY=JSON.parse(localStorage.getItem('ts_peday')||'{}');}catch(e){}
+const savePEDAY=()=>localStorage.setItem('ts_peday',JSON.stringify(PEDAY));
+const PERAW={};ST.peAlm=[];try{ST.peAlm=JSON.parse(localStorage.getItem('ts_pealm')||'[]');}catch(e){}
+const peOn=()=>!!(S.pe&&S.pe.user&&S.pe.pw);
+const peDevs=()=>(S.pe&&S.pe.devs)||[];
+function allDevs(){return[...S.devIds.map(d=>Object.assign({src:'tsun'},d)),...peDevs().map(d=>({id:'pe:'+d.sn,sn:d.sn,src:'pe',name:d.name}))];}
+
+async function peHttp(method,path,o){o=o||{};
+  const site=o.site||(S.pe&&S.pe.site)||PE_SITES[0];let url=site+'/api'+path;
+  if(o.q){const qs=Object.entries(o.q).filter(([k,v])=>v!=null&&v!=='').map(([k,v])=>Array.isArray(v)?v.map(x=>encodeURIComponent(k)+'='+encodeURIComponent(x)).join('&'):encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');if(qs)url+='?'+qs;}
+  const h={'RSC':'app','LNG':'en','X-Platform':'android','Accept':'application/json'};
+  if(o.basic)h.Authorization='Basic '+btoa('app:app');else{await peEnsure();h.Authorization='Bearer '+PET.a;}
+  let body='';if(o.form){h['Content-Type']='application/x-www-form-urlencoded';body=Object.entries(o.form).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');}
+  else if(o.json!==undefined){h['Content-Type']='application/json';body=JSON.stringify(o.json);}
+  const t0=Date.now();const r=await http(method,url,h,body,25000);let j=null;try{j=JSON.parse(r.text);}catch(e){}
+  const key=(o.label||method+' '+path.split('?')[0]);PERAW[key]=(r.status+(r.error?' '+r.error:'')+' '+(Date.now()-t0)+'ms '+(o.basic?'':(r.text||''))).slice(0,7000);
+  log('Proergy '+method+' '+path.split('?')[0]+' → '+(r.status||r.error)+' '+(Date.now()-t0)+'ms');
+  if(r.status===401&&!o.basic){PET=null;savePET();if(!o.retried){o.retried=true;return peHttp(method,path,o);}}
+  return{status:r.status,j,text:r.text||'',err:r.error};
+}
+function peData(r){if(!r||!r.j)return null;const j=r.j;if(j.code!=null&&!(Number(j.code)===0||Number(j.code)===200)&&j.data==null)return null;return j.data!==undefined?j.data:j;}
+const peRecs=d=>Array.isArray(d)?d:((d&&(d.records||d.list||d.rows||d.items||(Array.isArray(d.data)?d.data:null)))||[]);
+const peTok=d=>{const x=d&&(d.access_token?d:(d.data&&d.data.access_token?d.data:null));return x?{a:x.access_token,r:x.refresh_token||null,exp:Date.now()+(Number(x.expires_in)||3600)*1000-300000}:null;};
+async function peLogin(user,pwEnc,site){
+  const r=await peHttp('POST','/auth/oauth2/token',{basic:true,site,form:{username:user,password:pwEnc,grant_type:'password',scope:'server'},label:'login'});
+  const t=peTok(r.j);if(!t){const j=r.j||{};const e=new Error(String(j.msg||j.message||j.error_description||j.error||('HTTP '+r.status+(r.err?' '+r.err:''))));e.http=r.status;throw e;}
+  PET=t;savePET();return t;}
+async function peEnsure(){
+  if(PET&&PET.exp>Date.now())return;if(!peOn())throw new Error('Proergy is not set up');
+  if(PET&&PET.r){const r=await peHttp('POST','/auth/oauth2/token',{basic:true,form:{grant_type:'refresh_token',refresh_token:PET.r},label:'refresh'});const t=peTok(r.j);if(t){if(!t.r)t.r=PET.r;PET=t;savePET();return;}}
+  await peLogin(S.pe.user,S.pe.pw,S.pe.site);}
+
+/* sign in, find the plant and its inverters */
+async function peConnect(user,pass){
+  const pw=AES128.cfbB64(pass,'thanks,tsc2cloud');let err=null,site=null;
+  const sites=(S.pe&&S.pe.site)?[S.pe.site,...PE_SITES.filter(x=>x!==S.pe.site)]:PE_SITES;
+  for(const s of sites){try{await peLogin(user,pw,s);site=s;break;}catch(e){if(!err||(err.http===404||err.http===0))err=e;}}
+  if(!site)throw err||new Error('Sign-in failed');
+  S.pe=Object.assign({},S.pe||{},{user,pw,site});saveS();await peSetup(true);return S.pe;}
+async function peSetup(force){
+  if(!peOn())return;if(!force&&S.pe.stationId&&peDevs().length&&Date.now()-(S.pe.setupAt||0)<6*3600000)return;
+  const st=peRecs(peData(await peHttp('GET','/biz/v1/biz/station',{q:{pageSize:999,pageNum:1}})));ST.peStations=st;
+  if(!st.length)throw new Error('No plant found in this Proergy account');
+  const s=st.find(x=>String(x.id??x.stationId)===String(S.pe.stationId))||st[0];
+  S.pe.stationId=s.id??s.stationId;S.pe.stationName=s.stationName||s.name||'';ST.peStation=s;
+  const cap=num(s.stationRatedPower??s.totalRatedPower??s.installedCapacity??s.capacity??s.ratedPower);if(cap)S.pe.kwp=cap>100?cap/1000:cap;
+  const dv=peRecs(peData(await peHttp('GET','/biz/v1/biz/device',{q:{pageNum:1,pageSize:100,stationId:S.pe.stationId}})));ST.peDevList=dv;
+  const isInv=d=>{const t=String(d.deviceType??'')+' '+String(d.productCategory??d.categoryName??d.category??'')+' '+String(d.deviceName??d.productModel??'');return!/meter|socket|dcu|logger|collector|gateway|ess|battery|storage/i.test(t);};
+  const inv=dv.filter(isInv);
+  S.pe.devs=(inv.length?inv:dv).map(d=>({sn:String(d.deviceSn??d.sn??d.id),type:d.deviceType??d.productCategory??null,name:String(d.deviceName||d.productModel||d.model||'Inverter'),status:d.deviceStatus??d.status??null}));
+  S.pe.setupAt=Date.now();saveS();syncSize();log('Proergy: plant "'+S.pe.stationName+'", '+S.pe.devs.length+' inverter(s)');}
+
+/* Proergy values -> the same field names TSUN uses, so the rest of the app reads them the same way */
+function peFields(obj){
+  const out=[],seen=new Set();
+  const push=(cat,key,value,unit)=>{if(value==null||value===''||typeof value==='object')return;const k=String(cat)+'|'+key;if(seen.has(k))return;seen.add(k);out.push({cat:cat||'Proergy',key:String(key),sn:String(key),value,unit:unit||''});};
+  const walk=(o,cat,dep)=>{if(o==null||dep>6)return;
+    if(Array.isArray(o)){o.forEach(x=>{if(x&&typeof x==='object'&&('value' in x)&&(x.labelDefault||x.label||x.name||x.title||x.key||x.labelKey||x.storageName))push(cat,x.labelDefault||x.label||x.name||x.title||x.key||x.labelKey||x.storageName,x.value,x.unit);else walk(x,cat,dep+1);});return;}
+    if(typeof o!=='object')return;const grp=o.name||o.categoryName||o.title;
+    for(const[k,v]of Object.entries(o)){if(v&&typeof v==='object')walk(v,(Array.isArray(v)&&grp)?grp:(isNaN(k)?nice(k):cat),dep+1);else push(cat,k,v,'');}};
+  walk(obj,'',0);return out;}
+function peCanon(fields){
+  const add=[];const has=re=>fields.some(f=>re.test(f.key));
+  fields.forEach(f=>{const k=String(f.key).replace(/([a-z])([A-Z0-9])/g,'$1 $2').replace(/([0-9])([a-zA-Z])/g,'$1 $2').replace(/[_-]/g,' ').toLowerCase().trim();let c=null;
+    const m=k.match(/\b(?:pv|dc|mppt|input|string|panel)\s*(\d)\b/);
+    if(m){const n=m[1];if(/volt|\bu\b|\bv\b/.test(k))c='DC Voltage PV'+n;else if(/curr|\bi\b/.test(k))c='DC Current PV'+n;else if(/today|daily|\bday\b/.test(k))c='PV'+n+' Daily Generation';else if(/total|cumul/.test(k))c='PV'+n+' Total Generation';else if(/power|\bp\b/.test(k))c='DC Power PV'+n;}
+    else if(/(today|daily|\bday\b).{0,12}(gen|energy|ele|production|yield|cumulative)|^e ?day$|power gen$/.test(k))c='Daily Production(Active)';
+    else if(/(total|cumulative|lifetime|history).{0,12}(gen|energy|ele|production|yield)|total sum gen|^e ?total$/.test(k))c='Total Production';
+    else if(/freq/.test(k))c='AC output frequency R';
+    else if(/temp/.test(k))c='Temperature';
+    else if(/(ac|out|output|grid).{0,8}volt|^u ?ac$|^v ?ac$|^voltage$/.test(k))c='AC Voltage 1';
+    else if(/(ac|out|output|grid).{0,8}curr|^i ?ac$/.test(k))c='AC Current 1';
+    else if(/rated|rate power/.test(k))c='Rated Power';
+    else if(/(ac|out|output|active|real ?time|current).{0,6}power$|^pac$|^power$/.test(k))c='AC Power_A';
+    else if(/(device|run|work|operat).{0,6}(status|state)$|^status$|^state$/.test(k)&&typeof f.value==='string')c='Operating Status';
+    if(c&&!has(new RegExp('^'+c.replace(/[()]/g,'.')+'$','i'))&&!add.some(x=>x.key===c))add.push(Object.assign({},f,{key:c,sn:c}));});
+  return[...add,...fields];}
+function peDecode(fields){const d=decode(peCanon(fields));
+  ['eday','etot'].forEach(k=>{if(d[k]!=null&&d[k]>(k==='eday'?500:500000))d[k]/=1000;}); /* Wh -> kWh */
+  d.pv.forEach(p=>{if(p.day!=null&&p.day>200)p.day/=1000;});return d;}
+
+/* live data of each Proergy inverter, added to the TSUN ones */
+async function pePoll(){
+  if(!peOn())return;try{await peSetup(false);}catch(e){log('Proergy setup: '+e.message);}
+  if(!ST.peStatAt||Date.now()-ST.peStatAt>10*60000){ST.peStatAt=Date.now();try{ST.peStat=peData(await peHttp('GET','/v1/biz/stations/'+S.pe.stationId+'/statistics'));}catch(e){}}
+  for(const d of peDevs()){const id='pe:'+d.sn;const dev={id,sn:d.sn,src:'pe',name:d.name};
+    try{const raw=peData(await peHttp('GET','/biz/v1/biz/device/inverter/detail',{q:{deviceSn:d.sn,stationId:S.pe.stationId},label:'inverter detail '+d.sn.slice(-4)}));
+      if(!raw)throw new Error('no data');const fields=peFields(raw);const t=pickPeTime(raw);
+      DEVINFO[id]={fields,t:Date.now(),dt:t,src:'pe'};const dec=peDecode(fields);if(dec.eday==null)dec.eday=peToday();
+      ST.invs.push({dev,fields,dec,pe:true});}
+    catch(e){log('Proergy '+d.sn+': '+e.message);const c=DEVINFO[id];if(c)ST.invs.push({dev,fields:c.fields,dec:peDecode(c.fields),pe:true,stale:true});}}
+  saveDev();
+  if(!ST.peAlmAt||Date.now()-ST.peAlmAt>15*60000){ST.peAlmAt=Date.now();peAlarms().then(()=>{mergePeAlarms();renderV3();}).catch(e=>log('Proergy alarms: '+e.message));}
+  if(!ST.peCurveAt||Date.now()-ST.peCurveAt>15*60000){ST.peCurveAt=Date.now();peDayCurve(todayStr()).catch(()=>{});}
+  if(!ST.peMonAt||Date.now()-ST.peMonAt>6*3600000){ST.peMonAt=Date.now();peHistory(false).catch(e=>log('Proergy history: '+e.message));}
+}
+function pickPeTime(raw){const f=peFields(raw).find(x=>/update|collect|upload|data ?time|last ?time|report/i.test(x.key));if(!f)return null;const t=parseTime(f.value);return t&&isFinite(t)?t:null;}
+function peToday(){const s=ST.peStat;if(!s)return null;const f=peFields(s).find(x=>/(today|day).{0,12}(gen|energy|ele|production|cumul)|power ?gen/i.test(String(x.key).replace(/([a-z])([A-Z])/g,'$1 $2')));const v=f?num(f.value):null;return v==null?null:v>500?v/1000:v;}
+
+/* curves and history */
+function pePoints(d,date){ /* any [time,value] series in the answer -> [[ms, W]] */
+  const base=parseYmd(date).getTime();const tm=v=>{if(v==null)return null;if(typeof v==='number')return v>1e12?v:v>1e9?v*1000:null;const s=String(v);let m=s.match(/(\d{1,2}):(\d{2})/);if(m&&s.length<=8)return base+(+m[1])*3600000+(+m[2])*60000;const t=parseTime(s);return t&&isFinite(t)?t:null;};
+  let best=[];const consider=a=>{if(a.length>best.length)best=a;};
+  const walk=(o,dep)=>{if(!o||dep>5)return;
+    if(Array.isArray(o)){if(o.length>2&&o.every(x=>x&&typeof x==='object'&&!Array.isArray(x))){const ks=Object.keys(o[0]);const tk=ks.find(k=>/time|date|x|hour|label/i.test(k));const vk=ks.find(k=>/power|value|y\b|^y$|pac|out/i.test(k)&&k!==tk);if(tk&&vk)consider(o.map(x=>[tm(x[tk]),num(x[vk])]).filter(p=>p[0]!=null&&p[1]!=null));}o.forEach(x=>walk(x,dep+1));return;}
+    if(typeof o!=='object')return;const ks=Object.keys(o);const tk=ks.find(k=>Array.isArray(o[k])&&/time|date|x ?axis|labels|categories|hours/i.test(k));
+    if(tk)ks.forEach(k=>{if(k!==tk&&Array.isArray(o[k])&&o[k].length===o[tk].length&&/power|out|value|data|pac|y/i.test(k)&&!/volt|curr|freq/i.test(k))consider(o[tk].map((t,i)=>[tm(t),num(o[k][i])]).filter(p=>p[0]!=null&&p[1]!=null));});
+    ks.forEach(k=>walk(o[k],dep+1));};
+  walk(d,0);return best.sort((a,b)=>a[0]-b[0]);}
+async function peDayCurve(date){
+  if(!peOn()||!peDevs().length)return null;const [y,m,dd]=date.split('-');const sns=peDevs().map(d=>d.sn);const type=peDevs()[0].type;let pts=null;
+  for(const q of[{deviceSns:sns.join(','),deviceType:type,stationId:S.pe.stationId,grain:0,year:y,month:m,day:dd},{'deviceSns[]':sns,deviceType:type,stationId:S.pe.stationId,grain:0,year:y,month:m,day:dd}]){
+    const r=await peHttp('GET','/biz/v1/biz/device/inverter/out/statics',{q,label:'output curve '+date});const p=pePoints(peData(r),date);if(p.length>2){pts=p;break;}}
+  if(!pts)return null;const rec=await getDay(date);rec.pe=pts;let e=0;for(let i=1;i<pts.length;i++){const dt=(pts[i][0]-pts[i-1][0])/3600000;if(dt>0&&dt<0.6)e+=(pts[i][1]+pts[i-1][1])/2*dt/1000;}rec.peKwh=+e.toFixed(3);await putDay(rec);
+  if(date<todayStr()&&PEDAY[date]==null&&e>0){PEDAY[date]=+e.toFixed(2);savePEDAY();saveDaily();}
+  return pts;}
+function peDaySeries(d,ym){ /* daily kWh for a month -> {dd: kWh} */
+  const out={};const dim=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
+  const walk=(o,dep)=>{if(!o||dep>5||Object.keys(out).length)return;
+    if(Array.isArray(o)){if(o.length&&o.every(x=>x&&typeof x==='object')){const ks=Object.keys(o[0]);const tk=ks.find(k=>/time|date|day|x|label/i.test(k));const vk=ks.find(k=>/gen|energy|ele|value|power|y/i.test(k)&&k!==tk);
+        if(tk&&vk)o.forEach(x=>{const m=String(x[tk]).match(/(\d{1,2})$/);const v=num(x[vk]);if(m&&v!=null&&+m[1]<=dim)out[+m[1]]=v;});}
+      else if(o.length>=28&&o.length<=31&&o.every(x=>x==null||typeof x==='number'||!isNaN(x)))o.forEach((v,i)=>{if(num(v)!=null)out[i+1]=num(v);});
+      if(!Object.keys(out).length)o.forEach(x=>walk(x,dep+1));return;}
+    if(typeof o!=='object')return;const ks=Object.keys(o);const tk=ks.find(k=>Array.isArray(o[k])&&/time|date|x ?axis|labels|days|categories/i.test(k));
+    if(tk){const vk=ks.find(k=>k!==tk&&Array.isArray(o[k])&&o[k].length===o[tk].length&&/gen|energy|ele|value|data|y/i.test(k));if(vk)o[tk].forEach((t,i)=>{const m=String(t).match(/(\d{1,2})$/);const v=num(o[vk][i]);if(m&&v!=null)out[+m[1]]=v;});}
+    if(!Object.keys(out).length)ks.forEach(k=>walk(o[k],dep+1));};
+  walk(d,0);const vals=Object.values(out);if(vals.length&&Math.max(...vals)>500)Object.keys(out).forEach(k=>out[k]/=1000);return out;}
+async function peMonth(ym){
+  const [y,m]=ym.split('-');const sns=peDevs().map(d=>d.sn).join(',');const type=peDevs()[0]&&peDevs()[0].type;const sid=S.pe.stationId;
+  const tries=[['/biz/v1/biz/device/statistics',{deviceSns:sns,deviceType:type,stationId:sid,type:'month',year:y,month:m}],['/biz/v1/biz/device/statistics',{deviceSns:sns,deviceType:type,stationId:sid,grain:1,year:y,month:m}],
+    ['/biz/v1/biz/device/inverter/out/statics',{deviceSns:sns,deviceType:type,stationId:sid,grain:1,year:y,month:m,day:'01'}]];
+  for(const[p,q]of tries){const r=await peHttp('GET',p,{q,label:'month '+ym+' '+p.split('/').pop()+' '+(q.type||'grain'+q.grain)});const d=peDaySeries(peData(r),ym);if(Object.keys(d).length){S.pe.monTry=tries.findIndex(t=>t[1]===q);return d;}}
+  return null;}
+async function peHistory(all){
+  if(!peOn()||!peDevs().length)return;const today=todayStr();const months=[];const start=S.pe.since||addDays(today,-60);let d=parseYmd(today);d.setDate(1);
+  for(let i=0;i<(all?24:2);i++){const ym=d.getFullYear()+'-'+pad(d.getMonth()+1);if(ym<start.slice(0,7))break;months.push(ym);d.setMonth(d.getMonth()-1);}
+  let got=0;for(const ym of months){const r=await peMonth(ym).catch(()=>null);if(!r)continue;Object.entries(r).forEach(([dd,v])=>{const k=ym+'-'+pad(+dd);if(k<today&&v!=null){PEDAY[k]=+(+v).toFixed(2);got++;}});}
+  if(got){savePEDAY();saveDaily();renderAll();}return got;}
+/* daily totals = TSUN + Proergy (called from saveDaily) */
+function peMergeDaily(){if(typeof PEDAY==='undefined')return;const today=todayStr();
+  for(const k of Object.keys(DAILY)){const e=DAILY[k];if(!e||e.src==='live'||k>=today)continue;const pe=PEDAY[k];if(pe==null||e.pe===pe)continue;const base=e.pe!=null?e.kwh-e.pe:e.kwh;e.pe=pe;e.kwh=+((base||0)+pe).toFixed(2);}
+  for(const k of Object.keys(PEDAY))if(!DAILY[k]&&k<today)DAILY[k]={kwh:PEDAY[k],src:'pe',pe:PEDAY[k]};}
+
+/* alarms */
+function peNormAlarm(x){const a=normAlarm(Object.assign({},x,{alertName:x.alarmName||x.alarmMsg||x.faultName||x.alarmContent||x.alertName||x.name||x.content,
+  alertTime:x.startTime??x.alarmTime??x.occurTime??x.happenTime??x.createTime??x.alertTime,endTime:x.endTime??x.recoverTime??x.restoreTime,
+  level:x.level??x.alarmLevel??x.grade,deviceSn:x.deviceSn??x.sn}));
+  const st=String(x.status??x.alarmStatus??x.state??'');if(!/^[01]$/.test(st))a.open=!a.b&&!/recover|restor|clear|end|close|0/i.test(st);a.src='Proergy';a.id='pe:'+a.id;return a;}
+async function peAlarms(){const out=[];for(let page=1;page<=4;page++){const r=await peHttp('GET','/biz/v1/biz/station/alarm/list',{q:{pageNum:page,pageSize:50,stationId:S.pe.stationId},label:'alarms p'+page});const d=peData(r);const L=peRecs(d);L.forEach(x=>{if(x&&typeof x==='object')out.push(peNormAlarm(x));});if(L.length<50)break;}
+  ST.peAlm=out;try{localStorage.setItem('ts_pealm',JSON.stringify(out));}catch(e){}return out;}
+function mergePeAlarms(){if(!ST.peAlm||!ST.peAlm.length)return;const ids=new Set(ALM.map(a=>a.id));ST.peAlm.forEach(a=>{if(!ids.has(a.id))ALM.push(a);});ALM.sort((x,y)=>(y.a||0)-(x.a||0));}
+const _fetchAlarms0=fetchAlarms;fetchAlarms=async function(days){const r=await _fetchAlarms0(days);mergePeAlarms();return r;};
+mergePeAlarms();
+
+/* settings card */
+function renderPe(){const el=$('peBox');if(!el)return;
+  if(!peOn()){el.innerHTML=`<p class="hint">Sign in with the Proergy app's email and password to add its inverters to this plant.</p>
+    <label class="kwp"><span class="hint">Proergy email or phone</span><input class="fld" id="peUser" autocomplete="username"></label>
+    <label class="kwp"><span class="hint">Proergy password</span><input class="fld" id="pePass" type="password" autocomplete="current-password"></label>
+    <div class="bar"><button class="btn sm" id="peGo">Connect Proergy</button></div><div class="hint" id="peMsg"></div>`;
+    $('peGo').onclick=async()=>{const u=$('peUser').value.trim(),p=$('pePass').value;if(!u||!p){$('peMsg').textContent='Enter email and password.';return;}$('peMsg').textContent='Signing in to Proergy…';
+      try{await peConnect(u,p);$('peMsg').textContent='';toast('Proergy connected: '+peDevs().length+' inverter(s)');S.pe.since=addDays(todayStr(),-400);saveS();await poll(true);peHistory(true).catch(()=>{});}
+      catch(e){$('peMsg').textContent='Proergy: '+e.message;}};return;}
+  el.innerHTML=`<div class="dv"><span>Account</span><b>${esc(S.pe.user)}</b><span>Server</span><b>${esc((S.pe.site||'').replace('https://',''))}</b><span>Plant</span><b>${esc(S.pe.stationName||'--')}</b>
+    ${peDevs().map((d,i)=>`<span>Inverter ${S.devIds.length+i+1}</span><b>${esc(d.name)} · ${esc(d.sn)}</b>`).join('')}${S.pe.kwp?`<span>Size</span><b>${fmt(S.pe.kwp,2)} kWp</b>`:''}</div>
+    <div class="bar" style="margin-top:6px"><button class="btn sm" id="peRe">Refresh</button><button class="btn sm" id="peHist">Load history</button><button class="btn sm" id="peOff">Disconnect</button></div><div class="hint" id="peMsg"></div>`;
+  $('peRe').onclick=async()=>{$('peMsg').textContent='Refreshing…';try{await peSetup(true);await poll(true);$('peMsg').textContent='';}catch(e){$('peMsg').textContent=e.message;}};
+  $('peHist').onclick=async()=>{$('peMsg').textContent='Loading Proergy history…';try{const n=await peHistory(true);$('peMsg').textContent=n?n+' days loaded.':'Proergy gave no daily history (send diagnostics).';}catch(e){$('peMsg').textContent=e.message;}};
+  $('peOff').onclick=()=>{S.pe=null;PET=null;savePET();saveS();ST.peAlm=[];ALM=ALM.filter(a=>a.src!=='Proergy');Object.keys(DEVINFO).filter(k=>k.startsWith('pe:')).forEach(k=>delete DEVINFO[k]);saveDev();syncSize();renderAll();poll(true);};}
+/* add the Proergy inverter's power to TSUN's 5-minute history samples of the same day */
+function peAddTo(rec){if(!rec||!rec.pe||!rec.pe.length||!rec.samples)return;const P=rec.pe;let e=0,j=0;const cum=[];for(let i=0;i<P.length;i++){if(i){const dt=(P[i][0]-P[i-1][0])/3600000;if(dt>0&&dt<0.6)e+=(P[i][1]+P[i-1][1])/2*dt/1000;}cum.push(e);}
+  rec.samples.forEach(s=>{if(s.src!=='tsun'||s.peW!=null)return;while(j<P.length-1&&Math.abs(P[j+1][0]-s.t)<=Math.abs(P[j][0]-s.t))j++;if(Math.abs(P[j][0]-s.t)>12*60000)return;s.peW=P[j][1];s.p=(s.p||0)+P[j][1];if(s.e!=null)s.e=+(s.e+cum[j]).toFixed(3);});}
+
 (async function start(){
   applyTheme();await IDB.open();
   if(S.ver!==APP_VER){ /* after an update: look again for anything not found before, and refetch curves */
