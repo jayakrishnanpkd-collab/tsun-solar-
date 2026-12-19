@@ -336,7 +336,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='3.5';
+const APP_VER='3.6';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1164,7 +1164,7 @@ function alertBodyFromSchema(sw){
 }
 /* send everything needed to check the connection, with the password and tokens removed */
 async function diagnostics(){
-  toast('Collecting diagnostics…',4000);const out={app:APP_VER,proergy:S.pe?{user:S.pe.user?S.pe.user.replace(/^(.{2}).*(@.*)?$/,'$1…$2'):null,site:S.pe.site,stationId:S.pe.stationId,devs:(S.pe.devs||[]).map(d=>({type:d.type,name:d.name,sn:'…'+String(d.sn).slice(-4)})),kwp:S.pe.kwp,monTry:S.pe.monTry}:null,proergyRaw:typeof PERAW!=='undefined'?Object.fromEntries(Object.entries(PERAW).map(([k,v])=>[k,mask(v)])):null,proergyStations:ST.peStations||null,proergyDevices:ST.peDevList||null,proergyStat:ST.peStat||null,alarmRaw:ST.almRaw||null,alarmDetailRaw:ST.almDetRaw||null,when:new Date().toString(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,templates:{day:S.histTpl,month:S.monTpl,alarm:S.alTpl},calls:[]};
+  toast('Collecting diagnostics…',4000);const out={app:APP_VER,devHistErr:ST.devHistErr||null,proergy:S.pe?{user:S.pe.user?S.pe.user.replace(/^(.{2}).*(@.*)?$/,'$1…$2'):null,site:S.pe.site,stationId:S.pe.stationId,devs:(S.pe.devs||[]).map(d=>({type:d.type,name:d.name,sn:'…'+String(d.sn).slice(-4)})),kwp:S.pe.kwp,monTry:S.pe.monTry}:null,proergyRaw:typeof PERAW!=='undefined'?Object.fromEntries(Object.entries(PERAW).filter(([k])=>!/^month 20(1|2[0-5])/.test(k)).map(([k,v])=>[k,String(v).replace(/("?(access_token|refresh_token|token|password)"?\s*[:=]\s*"?)[^"&,}\s]+/gi,'$1***').slice(0,5000)])):null,proergyStations:ST.peStations||null,proergyDevices:ST.peDevList||null,proergyStat:ST.peStat||null,alarmRaw:ST.almRaw||null,alarmDetailRaw:ST.almDetRaw||null,when:new Date().toString(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,templates:{day:S.histTpl,month:S.monTpl,alarm:S.alTpl},calls:[]};
   const grab=async(label,m,p,b)=>{try{const r=await apiRaw(m,p,b);out.calls.push({label,m,p,status:r.status,body:mask(r.text).slice(0,6000)});}catch(e){out.calls.push({label,p,error:e.message});}};
   if(S.stationId){const y=addDays(todayStr(),-1),d=parseYmd(todayStr()),dy=parseYmd(y);
     await grab('stations','POST','/station-s/station/query/list?page=1&size=20',{region:{nationId:null,level1:null,level2:null,level3:null,level4:null,level5:null},returnTag:true,powerTypeList:null});
@@ -1229,8 +1229,12 @@ async function devHistDay(date){
   if(!S.stationId||!S.devIds.length)return null;const per=[];
   for(const d of S.devIds){
     const info=DEVINFO[d.id];const productId=(info&&info.productId)||d.productId||'0_1097_15';
-    const ps=await paramList(productId);
-    try{const r=await apiRaw('POST','/device-s/device-monitor/v2/history-data',{deviceId:String(d.id),startDay:date,endDay:date,showParams:ps.map(p=>p.sn),language:'en'});
+    let ps=await paramList(productId);
+    try{/* the server rejects long or unexpected parameter lists (argument_validation_failed): ask for the few the app draws */
+      const core=['T_AC_P','AV1','AF1','DP1','DP2','DV1','DV2','DC1','DC2','TEMP_3'];const ps2=ps.filter(p=>core.includes(p.sn));const use=ps2.length?ps2:ps.slice(0,8);
+      let r=null;for(const body of[{deviceId:Number(d.id),startDay:date,endDay:date,showParams:use.map(p=>p.sn),language:'en'},{deviceId:Number(d.id),startDay:date,endDay:date,showParams:use.slice(0,4).map(p=>p.sn),language:'en'},{deviceId:String(d.id),startDay:date,endDay:date,showParams:use.slice(0,4).map(p=>p.sn),language:'en_US'}]){
+        r=await apiRaw('POST','/device-s/device-monitor/v2/history-data',body);if(r.status===200&&r.j)break;ST.devHistErr=(ST.devHistErr||'')+' | '+r.status+' '+r.text.slice(0,200)+' for '+JSON.stringify(body).slice(0,200);}
+      ps=use.length?(r&&r.status===200?use:ps):ps;
       if(!ST.devHistRaw)ST.devHistRaw=r.text.slice(0,6000);
       if(r.status!==200||!r.j){log('Device history '+d.id+': HTTP '+r.status+' '+r.msg);per.push(null);continue;}
       const h=parseDevHist(r.j,date,ps);const n=Object.keys(h).length;
@@ -1948,7 +1952,7 @@ async function peSetup(force){
   const st=peRecs(peData(await peHttp('GET','/biz/v1/biz/station',{q:{pageSize:999,pageNum:1}})));ST.peStations=st;
   if(!st.length)throw new Error('No plant found in this Proergy account');
   const s=st.find(x=>String(x.id??x.stationId)===String(S.pe.stationId))||st[0];
-  S.pe.stationId=s.id??s.stationId;S.pe.stationName=s.stationName||s.name||'';ST.peStation=s;
+  S.pe.stationId=s.id??s.stationId;S.pe.stationName=s.stationName||s.name||'';ST.peStation=s;if(s.createTime)S.pe.since=String(s.createTime).slice(0,10);
   const cap=num(s.stationRatedPower??s.totalRatedPower??s.installedCapacity??s.capacity??s.ratedPower);if(cap)S.pe.kwp=cap>100?cap/1000:cap;
   const dv=peRecs(peData(await peHttp('GET','/biz/v1/biz/device',{q:{pageNum:1,pageSize:100,stationId:S.pe.stationId}})));ST.peDevList=dv;
   const isInv=d=>{const t=String(d.deviceType??'')+' '+String(d.productCategory??d.categoryName??d.category??'')+' '+String(d.deviceName??d.productModel??'');return!/meter|socket|dcu|logger|collector|gateway|ess|battery|storage/i.test(t);};
@@ -1977,10 +1981,26 @@ function peCanon(fields){
     else if(/(ac|out|output|grid).{0,8}volt|^u ?ac$|^v ?ac$|^voltage$/.test(k))c='AC Voltage 1';
     else if(/(ac|out|output|grid).{0,8}curr|^i ?ac$/.test(k))c='AC Current 1';
     else if(/rated|rate power/.test(k))c='Rated Power';
-    else if(/(ac|out|output|active|real ?time|current).{0,6}power$|^pac$|^power$/.test(k))c='AC Power_A';
+    else if(/(ac|out|output|active|real ?time|current).{0,6}power$|^pac$|^power$/.test(k)&&!/day|total|month|year/.test(k)&&!/wh/i.test(String(f.value)))c='AC Power_A';
     else if(/(device|run|work|operat).{0,6}(status|state)$|^status$|^state$/.test(k)&&typeof f.value==='string')c='Operating Status';
     if(c&&!has(new RegExp('^'+c.replace(/[()]/g,'.')+'$','i'))&&!add.some(x=>x.key===c))add.push(Object.assign({},f,{key:c,sn:c}));});
   return[...add,...fields];}
+const peUnitNum=v=>{if(v==null)return null;const m=String(v).match(/(-?\d+(?:\.\d+)?)\s*(mwh|kwh|wh|kw|w)?/i);if(!m)return null;let x=+m[1];const u=(m[2]||'').toLowerCase();if(u==='wh'||u==='w')x/=1000;if(u==='mwh')x*=1000;return x;};
+function peDecodeRaw(raw){ /* the Proergy app's own inverter page */
+  const d=peDecode(peFields(raw));if(!raw||typeof raw!=='object')return d;
+  if(Array.isArray(raw.pvList)&&raw.pvList.length)d.pv=raw.pvList.map((p,i)=>{const v=num(p.volt??p.voltage??p.v),c=num(p.curr??p.current??p.i);let w=num(p.power??p.p);if(w==null&&v!=null&&c!=null)w=v*c;
+    const day=peUnitNum(p.dayPowerGen??p.dayGen??p.todayGen??p.dayOutPower??p.powerGen);return{v,i:c,p:w,day,tot:peUnitNum(p.totalPowerGen??p.totalGen)};});
+  const ed=peUnitNum(raw.dayOutPower??raw.dayPowerGen??raw.todayGen??raw.dayGen);if(ed!=null)d.eday=ed;
+  const et=peUnitNum(raw.totalOutPower??raw.totalPowerGen??raw.totalGen);if(et!=null)d.etot=et;
+  const acp=num(raw.outPower??raw.acPower??raw.activePower??raw.outputPower??raw.realPower);const dcp=num(raw.pvTotalPower)??d.pv.reduce((a,p)=>a+(p.p||0),0);
+  d.pac=acp!=null&&!/kwh/i.test(String(raw.outPower||''))?acp:(dcp!=null?Math.round(dcp*0.96):d.pac);d.pdc=dcp;
+  const v=num(raw.outVoltage??raw.acVoltage??raw.gridVoltage??raw.outVolt??raw.uac);if(v!=null)d.vac=v;
+  const f=num(raw.powerFrequency??raw.frequency??raw.gridFrequency??raw.outFrequency);if(f!=null)d.freq=f;
+  const t=num(raw.temperature??raw.temp??raw.invTemp);if(t!=null)d.temp=t;
+  if(raw.devStatus||raw.runStatus!=null)d.status=String(raw.devStatus||'')||d.status;
+  d.signal=num(raw.singleStrength??raw.signalStrength);d.model=raw.categoryName||d.model;d.sn=raw.sn||d.sn;d.rated=d.rated||(/1000/.test(String(raw.categoryName))?1000:null);
+  if(d.pv.length&&d.pv.every(p=>p.day==null)&&d.eday!=null){const tot=d.pv.reduce((a,p)=>a+(p.p||0),0);d.pv.forEach(p=>p.day=tot>0?+(d.eday*(p.p||0)/tot).toFixed(2):+(d.eday/d.pv.length).toFixed(2));d.pvDayEst=true;}
+  return d;}
 function peDecode(fields){const d=decode(peCanon(fields));
   ['eday','etot'].forEach(k=>{if(d[k]!=null&&d[k]>(k==='eday'?500:500000))d[k]/=1000;}); /* Wh -> kWh */
   d.pv.forEach(p=>{if(p.day!=null&&p.day>200)p.day/=1000;});return d;}
@@ -1988,13 +2008,13 @@ function peDecode(fields){const d=decode(peCanon(fields));
 /* live data of each Proergy inverter, added to the TSUN ones */
 async function pePoll(){
   if(!peOn())return;try{await peSetup(false);}catch(e){log('Proergy setup: '+e.message);}
-  if(!ST.peStatAt||Date.now()-ST.peStatAt>10*60000){ST.peStatAt=Date.now();try{ST.peStat=peData(await peHttp('GET','/v1/biz/stations/'+S.pe.stationId+'/statistics'));}catch(e){}}
+  
   for(const d of peDevs()){const id='pe:'+d.sn;const dev={id,sn:d.sn,src:'pe',name:d.name};
     try{const raw=peData(await peHttp('GET','/biz/v1/biz/device/inverter/detail',{q:{deviceSn:d.sn,stationId:S.pe.stationId},label:'inverter detail '+d.sn.slice(-4)}));
       if(!raw)throw new Error('no data');const fields=peFields(raw);const t=pickPeTime(raw);
-      DEVINFO[id]={fields,t:Date.now(),dt:t,src:'pe'};const dec=peDecode(fields);if(dec.eday==null)dec.eday=peToday();
+      DEVINFO[id]={fields,t:Date.now(),dt:t,src:'pe',raw};const dec=peDecodeRaw(raw);if(dec.eday==null)dec.eday=peToday();
       ST.invs.push({dev,fields,dec,pe:true});}
-    catch(e){log('Proergy '+d.sn+': '+e.message);const c=DEVINFO[id];if(c)ST.invs.push({dev,fields:c.fields,dec:peDecode(c.fields),pe:true,stale:true});}}
+    catch(e){log('Proergy '+d.sn+': '+e.message);const c=DEVINFO[id];if(c)ST.invs.push({dev,fields:c.fields,dec:c.raw?peDecodeRaw(c.raw):peDecode(c.fields),pe:true,stale:true});}}
   saveDev();
   if(!ST.peAlmAt||Date.now()-ST.peAlmAt>15*60000){ST.peAlmAt=Date.now();peAlarms().then(()=>{mergePeAlarms();renderV3();}).catch(e=>log('Proergy alarms: '+e.message));}
   if(!ST.peCurveAt||Date.now()-ST.peCurveAt>15*60000){ST.peCurveAt=Date.now();peDayCurve(todayStr()).catch(()=>{});}
@@ -2008,10 +2028,11 @@ function pePoints(d,date){ /* any [time,value] series in the answer -> [[ms, W]]
   const base=parseYmd(date).getTime();const tm=v=>{if(v==null)return null;if(typeof v==='number')return v>1e12?v:v>1e9?v*1000:null;const s=String(v);let m=s.match(/(\d{1,2}):(\d{2})/);if(m&&s.length<=8)return base+(+m[1])*3600000+(+m[2])*60000;const t=parseTime(s);return t&&isFinite(t)?t:null;};
   let best=[];const consider=a=>{if(a.length>best.length)best=a;};
   const walk=(o,dep)=>{if(!o||dep>5)return;
-    if(Array.isArray(o)){if(o.length>2&&o.every(x=>x&&typeof x==='object'&&!Array.isArray(x))){const ks=Object.keys(o[0]);const tk=ks.find(k=>/time|date|x|hour|label/i.test(k));const vk=ks.find(k=>/power|value|y\b|^y$|pac|out/i.test(k)&&k!==tk);if(tk&&vk)consider(o.map(x=>[tm(x[tk]),num(x[vk])]).filter(p=>p[0]!=null&&p[1]!=null));}o.forEach(x=>walk(x,dep+1));return;}
+    if(Array.isArray(o)){if(o.length>2&&o.every(x=>x&&typeof x==='object'&&!Array.isArray(x))){const ks=Object.keys(o[0]);const tk=ks.find(k=>/^time$|date|hour|label/i.test(k))||ks.find(k=>/time|x/i.test(k));const pri=['outPower','acPower','activePower','power','pvPower','value','y'];const vk=pri.find(k=>ks.includes(k)&&o.some(x=>x[k]!=null))||ks.find(k=>/power|value|y\b|^y$|pac|out/i.test(k)&&!/gen|energy/i.test(k)&&k!==tk);if(tk&&vk)consider(o.map(x=>[tm(x[tk]),num(x[vk])]).filter(p=>p[0]!=null&&p[1]!=null));}o.forEach(x=>walk(x,dep+1));return;}
     if(typeof o!=='object')return;const ks=Object.keys(o);const tk=ks.find(k=>Array.isArray(o[k])&&/time|date|x ?axis|labels|categories|hours/i.test(k));
     if(tk)ks.forEach(k=>{if(k!==tk&&Array.isArray(o[k])&&o[k].length===o[tk].length&&/power|out|value|data|pac|y/i.test(k)&&!/volt|curr|freq/i.test(k))consider(o[tk].map((t,i)=>[tm(t),num(o[k][i])]).filter(p=>p[0]!=null&&p[1]!=null));});
     ks.forEach(k=>walk(o[k],dep+1));};
+  if(d&&typeof d==='object'&&!Array.isArray(d)){const ser=Object.keys(d).filter(k=>/^out\d+$/i.test(k)&&Array.isArray(d[k]));if(ser.length>1){const m=new Map();ser.forEach(k=>pePoints({x:d[k]},date).forEach(([t,w])=>m.set(t,(m.get(t)||0)+w)));if(m.size>2)return[...m.entries()].sort((a,b)=>a[0]-b[0]);}}
   walk(d,0);return best.sort((a,b)=>a[0]-b[0]);}
 async function peDayCurve(date){
   if(!peOn()||!peDevs().length)return null;const [y,m,dd]=date.split('-');const sns=peDevs().map(d=>d.sn);const type=peDevs()[0].type;let pts=null;
@@ -2033,12 +2054,12 @@ function peDaySeries(d,ym){ /* daily kWh for a month -> {dd: kWh} */
   walk(d,0);const vals=Object.values(out);if(vals.length&&Math.max(...vals)>500)Object.keys(out).forEach(k=>out[k]/=1000);return out;}
 async function peMonth(ym){
   const [y,m]=ym.split('-');const sns=peDevs().map(d=>d.sn).join(',');const type=peDevs()[0]&&peDevs()[0].type;const sid=S.pe.stationId;
-  const tries=[['/biz/v1/biz/device/statistics',{deviceSns:sns,deviceType:type,stationId:sid,type:'month',year:y,month:m}],['/biz/v1/biz/device/statistics',{deviceSns:sns,deviceType:type,stationId:sid,grain:1,year:y,month:m}],
+  const tries=[['/biz/v1/biz/device/statistics',{deviceSns:sns,deviceType:type,stationId:sid,grain:1,year:y,month:m}],['/biz/v1/biz/device/statistics',{deviceSns:sns,deviceType:type,stationId:sid,type:'month',year:y,month:m}],
     ['/biz/v1/biz/device/inverter/out/statics',{deviceSns:sns,deviceType:type,stationId:sid,grain:1,year:y,month:m,day:'01'}]];
   for(const[p,q]of tries){const r=await peHttp('GET',p,{q,label:'month '+ym+' '+p.split('/').pop()+' '+(q.type||'grain'+q.grain)});const d=peDaySeries(peData(r),ym);if(Object.keys(d).length){S.pe.monTry=tries.findIndex(t=>t[1]===q);return d;}}
   return null;}
 async function peHistory(all){
-  if(!peOn()||!peDevs().length)return;const today=todayStr();const months=[];const start=S.pe.since||addDays(today,-60);let d=parseYmd(today);d.setDate(1);
+  if(!peOn()||!peDevs().length)return;const today=todayStr();const months=[];const cr=ST.peStation&&String(ST.peStation.createTime||'').slice(0,10);const start=(/^\d{4}-\d\d-\d\d$/.test(cr)?cr:null)||S.pe.since||addDays(today,-60);let d=parseYmd(today);d.setDate(1);
   for(let i=0;i<(all?24:2);i++){const ym=d.getFullYear()+'-'+pad(d.getMonth()+1);if(ym<start.slice(0,7))break;months.push(ym);d.setMonth(d.getMonth()-1);}
   let got=0;for(const ym of months){const r=await peMonth(ym).catch(()=>null);if(!r)continue;Object.entries(r).forEach(([dd,v])=>{const k=ym+'-'+pad(+dd);if(k<today&&v!=null){PEDAY[k]=+(+v).toFixed(2);got++;}});}
   if(got){savePEDAY();saveDaily();renderAll();}return got;}
