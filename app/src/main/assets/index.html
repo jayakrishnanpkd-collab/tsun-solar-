@@ -336,7 +336,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='3.4';
+const APP_VER='3.5';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1902,7 +1902,7 @@ async function peHttp(method,path,o){o=o||{};
   const site=o.site||(S.pe&&S.pe.site)||PE_SITES[0];let url=site+'/api'+path;
   if(o.q){const qs=Object.entries(o.q).filter(([k,v])=>v!=null&&v!=='').map(([k,v])=>Array.isArray(v)?v.map(x=>encodeURIComponent(k)+'='+encodeURIComponent(x)).join('&'):encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');if(qs)url+='?'+qs;}
   const h={'RSC':'app','LNG':'en','X-Platform':'android','Accept':'application/json'};
-  if(o.basic)h.Authorization='Basic '+btoa('app:app');else{await peEnsure();h.Authorization='Bearer '+PET.a;}
+  if(o.basic){if(!o.noAuth)h.Authorization='Basic '+btoa('app:app');}else{await peEnsure();h.Authorization='Bearer '+PET.a;}
   let body='';if(o.form){h['Content-Type']='application/x-www-form-urlencoded';body=Object.entries(o.form).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');}
   else if(o.json!==undefined){h['Content-Type']='application/json';body=JSON.stringify(o.json);}
   const t0=Date.now();const r=await http(method,url,h,body,25000);let j=null;try{j=JSON.parse(r.text);}catch(e){}
@@ -1916,18 +1916,30 @@ const peRecs=d=>Array.isArray(d)?d:((d&&(d.records||d.list||d.rows||d.items||(Ar
 const peTok=d=>{const x=d&&(d.access_token?d:(d.data&&d.data.access_token?d.data:null));return x?{a:x.access_token,r:x.refresh_token||null,exp:Date.now()+(Number(x.expires_in)||3600)*1000-300000}:null;};
 async function peLogin(user,pwEnc,site){
   const r=await peHttp('POST','/auth/oauth2/token',{basic:true,site,form:{username:user,password:pwEnc,grant_type:'password',scope:'server'},label:'login'});
-  const t=peTok(r.j);if(!t){const j=r.j||{};const e=new Error(String(j.msg||j.message||j.error_description||j.error||('HTTP '+r.status+(r.err?' '+r.err:''))));e.http=r.status;throw e;}
+  let t=peTok(r.j);
+  if(!t&&r.status!==404&&r.status!==0){const r2=await peHttp('POST','/auth/oauth2/token',{basic:true,noAuth:true,site,form:{username:user,password:pwEnc,grant_type:'password',scope:'server'},label:'login (no client header)'});const t2=peTok(r2.j);if(t2)t=t2;}
+  if(!t){const j=r.j||{};const e=new Error(String(j.msg||j.message||j.error_description||j.error||('HTTP '+r.status+(r.err?' '+r.err:''))));e.http=r.status;throw e;}
   PET=t;savePET();return t;}
 async function peEnsure(){
   if(PET&&PET.exp>Date.now())return;if(!peOn())throw new Error('Proergy is not set up');
   if(PET&&PET.r){const r=await peHttp('POST','/auth/oauth2/token',{basic:true,form:{grant_type:'refresh_token',refresh_token:PET.r},label:'refresh'});const t=peTok(r.j);if(t){if(!t.r)t.r=PET.r;PET=t;savePET();return;}}
   await peLogin(S.pe.user,S.pe.pw,S.pe.site);}
 
+async function peSites(){
+  const out=[];const add=u=>{u=String(u||'').trim().replace(/\/+$/,'').replace(/\/api$/,'');if(/^https:\/\/[a-z0-9.-]+$/i.test(u)&&!/test/i.test(u)&&!out.includes(u))out.push(u);};
+  const want=/^(IN|IND)$/i;let mine=null;
+  for(const base of PE_SITES){const r=await peHttp('GET','/admin/register/country/zone',{basic:true,site:base,label:'country list '+base.replace('https://','')});const L=peRecs(peData(r));
+    L.forEach(c=>{const u=c.url&&typeof c.url==='object'?c.url.url:c.url;if(want.test(String(c.isoCode||c.countryCode||''))||/india/i.test(String(c.code||c.name||c.value||'')))mine=mine||u;add(u);});if(L.length)break;}
+  for(const base of PE_SITES){try{const r=await http('GET',base+'/geo/api/ip-country',{'Accept':'application/json'},'',10000);PERAW['ip-country '+base.replace('https://','')]=(r.status+' '+(r.text||'')).slice(0,1500);
+    const j=JSON.parse(r.text||'null');const d=j&&(j.data||j);const u=d&&(d.url&&typeof d.url==='object'?d.url.url:d.url);if(u){mine=mine||u;add(u);}}catch(e){}}
+  if(mine){const m=String(mine).replace(/\/+$/,'').replace(/\/api$/,'');return[m,...out.filter(x=>x!==m)];}return out;}
 /* sign in, find the plant and its inverters */
 async function peConnect(user,pass){
   user=String(user).trim().toLowerCase();
   const pw=AES128.cfbB64(pass,'thanks,tsc2cloud');let err=null,site=null;
-  const sites=(S.pe&&S.pe.site)?[S.pe.site,...PE_SITES.filter(x=>x!==S.pe.site)]:PE_SITES;
+  /* like the Proergy app: the country list on the main server says which server holds each country's accounts */
+  const found=await peSites().catch(()=>[]);
+  const sites=[...new Set([...(S.pe&&S.pe.site?[S.pe.site]:[]),...found,...PE_SITES])];
   for(const s of sites){try{await peLogin(user,pw,s);site=s;break;}catch(e){if(!err||(err.http===404||err.http===0))err=e;}}
   if(!site)throw err||new Error('Sign-in failed');
   S.pe=Object.assign({},S.pe||{},{user,pw,site});saveS();await peSetup(true);return S.pe;}
