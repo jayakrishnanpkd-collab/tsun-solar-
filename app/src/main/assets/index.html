@@ -336,7 +336,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='3.3';
+const APP_VER='3.4';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1925,6 +1925,7 @@ async function peEnsure(){
 
 /* sign in, find the plant and its inverters */
 async function peConnect(user,pass){
+  user=String(user).trim().toLowerCase();
   const pw=AES128.cfbB64(pass,'thanks,tsc2cloud');let err=null,site=null;
   const sites=(S.pe&&S.pe.site)?[S.pe.site,...PE_SITES.filter(x=>x!==S.pe.site)]:PE_SITES;
   for(const s of sites){try{await peLogin(user,pw,s);site=s;break;}catch(e){if(!err||(err.http===404||err.http===0))err=e;}}
@@ -2051,12 +2052,12 @@ function renderPe(){const el=$('peBox');if(!el)return;
   const sig=peOn()?JSON.stringify([S.pe.user,S.pe.site,S.pe.stationName,peDevs(),S.pe.kwp]):'form';
   if(el.dataset.sig===sig)return;const busy=$('peMsg')&&$('peMsg').textContent;el.dataset.sig=sig;
   if(!peOn()){el.innerHTML=`<p class="hint">Sign in with the Proergy app's email and password to add its inverters to this plant.</p>
-    <label class="kwp"><span class="hint">Proergy email or phone</span><input class="fld" id="peUser" autocomplete="username"></label>
-    <label class="kwp"><span class="hint">Proergy password</span><input class="fld" id="pePass" type="password" autocomplete="current-password"></label>
+    <label class="kwp"><span class="hint">Proergy email or phone</span><input class="fld" id="peUser" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+    <label class="kwp"><span class="hint">Proergy password</span><input class="fld" id="pePass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
     <div class="bar"><button class="btn sm" id="peGo">Connect Proergy</button></div><div class="hint" id="peMsg"></div>`;
     $('peGo').onclick=async()=>{const u=$('peUser').value.trim(),p=$('pePass').value;if(!u||!p){$('peMsg').textContent='Enter email and password.';return;}$('peMsg').textContent='Signing in to Proergy…';
       try{await peConnect(u,p);$('peMsg').textContent='';toast('Proergy connected: '+peDevs().length+' inverter(s)');S.pe.since=addDays(todayStr(),-400);saveS();await poll(true);peHistory(true).catch(()=>{});}
-      catch(e){$('peMsg').textContent='Proergy: '+e.message;}};return;}
+      catch(e){const m=String(e.message);$('peMsg').textContent=/login\.fail|password|credential|用户名|密码/i.test(m)?'Proergy did not accept this email/phone and password ('+m+'). Use exactly what you type in the Proergy app; phone numbers without +91.':'Proergy: '+m;}};return;}
   el.innerHTML=`<div class="dv"><span>Account</span><b>${esc(S.pe.user)}</b><span>Server</span><b>${esc((S.pe.site||'').replace('https://',''))}</b><span>Plant</span><b>${esc(S.pe.stationName||'--')}</b>
     ${peDevs().map((d,i)=>`<span>Inverter ${S.devIds.length+i+1}</span><b>${esc(d.name)} · ${esc(d.sn)}</b>`).join('')}${S.pe.kwp?`<span>Size</span><b>${fmt(S.pe.kwp,2)} kWp</b>`:''}</div>
     <div class="bar" style="margin-top:6px"><button class="btn sm" id="peRe">Refresh</button><button class="btn sm" id="peHist">Load history</button><button class="btn sm" id="peOff">Disconnect</button></div><div class="hint" id="peMsg">${esc(busy||'')}</div>`;
