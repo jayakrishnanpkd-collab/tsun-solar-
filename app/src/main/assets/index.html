@@ -336,7 +336,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='3.2';
+const APP_VER='3.3';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2047,6 +2047,9 @@ mergePeAlarms();
 
 /* settings card */
 function renderPe(){const el=$('peBox');if(!el)return;
+  /* only rebuild when something changed, so typing in the fields is never interrupted */
+  const sig=peOn()?JSON.stringify([S.pe.user,S.pe.site,S.pe.stationName,peDevs(),S.pe.kwp]):'form';
+  if(el.dataset.sig===sig)return;const busy=$('peMsg')&&$('peMsg').textContent;el.dataset.sig=sig;
   if(!peOn()){el.innerHTML=`<p class="hint">Sign in with the Proergy app's email and password to add its inverters to this plant.</p>
     <label class="kwp"><span class="hint">Proergy email or phone</span><input class="fld" id="peUser" autocomplete="username"></label>
     <label class="kwp"><span class="hint">Proergy password</span><input class="fld" id="pePass" type="password" autocomplete="current-password"></label>
@@ -2056,7 +2059,7 @@ function renderPe(){const el=$('peBox');if(!el)return;
       catch(e){$('peMsg').textContent='Proergy: '+e.message;}};return;}
   el.innerHTML=`<div class="dv"><span>Account</span><b>${esc(S.pe.user)}</b><span>Server</span><b>${esc((S.pe.site||'').replace('https://',''))}</b><span>Plant</span><b>${esc(S.pe.stationName||'--')}</b>
     ${peDevs().map((d,i)=>`<span>Inverter ${S.devIds.length+i+1}</span><b>${esc(d.name)} · ${esc(d.sn)}</b>`).join('')}${S.pe.kwp?`<span>Size</span><b>${fmt(S.pe.kwp,2)} kWp</b>`:''}</div>
-    <div class="bar" style="margin-top:6px"><button class="btn sm" id="peRe">Refresh</button><button class="btn sm" id="peHist">Load history</button><button class="btn sm" id="peOff">Disconnect</button></div><div class="hint" id="peMsg"></div>`;
+    <div class="bar" style="margin-top:6px"><button class="btn sm" id="peRe">Refresh</button><button class="btn sm" id="peHist">Load history</button><button class="btn sm" id="peOff">Disconnect</button></div><div class="hint" id="peMsg">${esc(busy||'')}</div>`;
   $('peRe').onclick=async()=>{$('peMsg').textContent='Refreshing…';try{await peSetup(true);await poll(true);$('peMsg').textContent='';}catch(e){$('peMsg').textContent=e.message;}};
   $('peHist').onclick=async()=>{$('peMsg').textContent='Loading Proergy history…';try{const n=await peHistory(true);$('peMsg').textContent=n?n+' days loaded.':'Proergy gave no daily history (send diagnostics).';}catch(e){$('peMsg').textContent=e.message;}};
   $('peOff').onclick=()=>{S.pe=null;PET=null;savePET();saveS();ST.peAlm=[];ALM=ALM.filter(a=>a.src!=='Proergy');Object.keys(DEVINFO).filter(k=>k.startsWith('pe:')).forEach(k=>delete DEVINFO[k]);saveDev();syncSize();renderAll();poll(true);};}
