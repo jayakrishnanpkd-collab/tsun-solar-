@@ -21,6 +21,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebResourceRequest
 import android.webkit.WebViewClient
 import org.json.JSONObject
 import java.io.File
@@ -50,8 +51,26 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         web.settings.databaseEnabled = true
         web.settings.setGeolocationEnabled(true)
+        // Lock the page down: only the app's own page may run, it cannot read other files,
+        // and links to other sites open in the browser instead of inside the app.
+        web.settings.allowContentAccess = false
+        @Suppress("DEPRECATION")
+        web.settings.allowFileAccessFromFileURLs = false
+        @Suppress("DEPRECATION")
+        web.settings.allowUniversalAccessFromFileURLs = false
+        web.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        web.settings.setSupportMultipleWindows(false)
         web.addJavascriptInterface(Bridge(), "AndroidBridge")
-        web.webViewClient = WebViewClient()
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val u = request.url
+                if (u.scheme == "file" && u.path?.startsWith("/android_asset/") == true) return false
+                if (u.scheme == "https") {
+                    try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
+                }
+                return true
+            }
+        }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 view: WebView,
@@ -121,10 +140,18 @@ class MainActivity : Activity() {
         js("window.__nativeDone(${JSONObject.quote(id)},$code,${JSONObject.quote(b64)},$e)")
     }
 
+    // The app talks only to these servers (TSUN cloud, Proergy cloud, weather and place search).
+    private val okHosts = listOf("talent-monitoring.com", "proergypower.com", "open-meteo.com", "nominatim.openstreetmap.org")
+    private fun allowed(url: String): Boolean = try {
+        val u = URL(url)
+        u.protocol == "https" && okHosts.any { u.host == it || u.host.endsWith(".$it") }
+    } catch (_: Exception) { false }
+
     inner class Bridge {
         // Native HTTP so the TSUN cloud can be reached without browser cross-origin limits
         @JavascriptInterface
         fun http(id: String, url: String, method: String, headersJson: String, body: String) {
+            if (!allowed(url)) { done(id, 0, ByteArray(0), "blocked: only the solar servers are allowed"); return }
             Thread {
                 try {
                     val c = URL(url).openConnection() as HttpURLConnection
