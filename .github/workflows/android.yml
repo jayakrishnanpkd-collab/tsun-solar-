@@ -25,10 +25,10 @@ jobs:
           else
             echo "::warning::KEYSTORE_B64 secret is not set. The APK is signed with a throwaway key and will not update an installed copy."
           fi
-      - run: gradle assembleDebug
+      - run: gradle assembleRelease
         env:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
       - uses: actions/upload-artifact@v4
         with:
-          name: TsunSolar-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: SolarMonitor-apk
+          path: app/build/outputs/apk/release/SolarMonitor-*.apk
