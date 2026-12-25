@@ -17,6 +17,7 @@
 :root[data-theme="light"]{--bg:#f3f4fb;--bg2:#e9ebf7;--card:#ffffff;--card2:#f1f2fb;--ink:#151833;--ink-2:#40456e;--ink-3:#7a7fa3;--line:#dde0f0;--grid:#eceef8;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+.kgrid{display:grid;grid-template-columns:auto 1fr 1fr;gap:5px 10px;font-size:13px;margin-top:4px}.kgrid span{color:var(--ink-3)}.kgrid b{font-family:var(--f-mono);font-weight:500;text-align:right}.kgrid .hd{font-family:var(--f-body);font-size:11.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em}
 .shTabs{display:flex;flex-wrap:wrap;margin-bottom:8px}.shTabs button{flex:1 1 auto}
 .signbox{padding:18px 16px}.brand{display:flex;gap:12px;align-items:center;margin-bottom:14px}.brand .logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,rgba(255,194,51,.18),rgba(58,107,255,.18));display:grid;place-items:center}.brand .logo svg{width:40px;height:40px}
 .brand .bt{font-family:var(--f-disp);font-size:26px;font-weight:700;letter-spacing:.01em}.brand .bs{color:var(--ink-3);font-size:13px}
@@ -251,6 +252,22 @@ html,body{overflow-x:hidden}
   <div id="srcBody"></div>
 </div>
 
+<div class="card" id="ksebCard">
+  <h2>KSEB bill and savings <span class="hint" id="kNote"></span></h2>
+  <div id="kBody"></div>
+  <details class="set" style="margin-top:8px"><summary class="lab">Your KSEB details ▾</summary>
+    <div class="seg" id="kMode" style="margin-top:8px"><button data-v="use">I know my monthly use</button><button data-v="bill">From my KSEB bill</button></div>
+    <div class="row2" id="kUseRow"><label class="lf"><span>Household use (units / month)</span><input class="fld" type="number" id="kUse" inputmode="numeric"></label></div>
+    <div class="row2" id="kBillRow"><label class="lf"><span>Imported (units, last bill)</span><input class="fld" type="number" id="kImp" inputmode="numeric"></label><label class="lf"><span>Exported (units, last bill)</span><input class="fld" type="number" id="kExp" inputmode="numeric"></label></div>
+    <div class="row2"><label class="lf"><span>Connection</span><select class="fld" id="kPhase"><option value="1">Single phase</option><option value="3">Three phase</option></select></label>
+      <label class="lf"><span>Solar billing</span><select class="fld" id="kMeter"><option value="net">Net metering</option><option value="nb">Net billing</option></select></label></div>
+    <div class="row2"><label class="lf"><span>Fuel surcharge ₹/unit</span><input class="fld" type="number" id="kFuel" inputmode="decimal" step="0.01"></label><label class="lf"><span>Electricity duty %</span><input class="fld" type="number" id="kDuty" inputmode="decimal"></label></div>
+    <div class="row2"><label class="lf"><span>Surplus paid at ₹/unit</span><input class="fld" type="number" id="kSettle" inputmode="decimal" step="0.01"></label><label class="lf"><span>Solar used directly % (net billing)</span><input class="fld" type="number" id="kSelf" inputmode="numeric"></label></div>
+    <div class="row2"><label class="lf"><span>System cost ₹</span><input class="fld" type="number" id="kCost" inputmode="numeric"></label><label class="lf"><span>Subsidy ₹</span><input class="fld" type="number" id="kSub" inputmode="numeric"></label></div>
+    <p class="note">KSEB LT-1 domestic tariff 1 Apr 2025 – 31 Mar 2027: telescopic up to 250 units/month (₹3.35, 4.25, 5.35, 7.20, 8.50), non-telescopic above. Billed every two months. Fuel surcharge changes; check your bill.</p>
+  </details>
+</div>
+
 <div class="fetchbar" id="fetchBar" hidden><span class="sp"></span><span id="fetchTxt">Loading data from the TSUN cloud…</span></div>
 
 <div class="card">
@@ -413,7 +430,7 @@ html,body{overflow-x:hidden}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='4.1';
+const APP_VER='4.2';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1059,7 +1076,7 @@ function openShare(tab){ST.shTab=tab;
   else if(tab==='year')body=`<div class="hint">Year ${ST.selDate.slice(0,4)}</div>`+trio('Year report');
   else if(tab==='life')body=`<div class="hint">Everything since the plant started</div>`+trio('Lifetime summary');
   else body=(peOn()?B('xSplit','⚖️','linear-gradient(135deg,#ffd54a,#3a9bff)','Production by system','TSUN vs Proergy and each inverter'):'')+B('xPanels','🔆','linear-gradient(135deg,#a7f070,#22a06b)','Panels','Energy of every panel on '+dShort(ST.selDate))
-      +B('shMore','📊','linear-gradient(135deg,#f857a6,#7b5cff)','Alarms, grid, PDF, CSV','Alarm report, grid and outages, full PDF, spreadsheets');
+      +B('xKseb','💡','linear-gradient(135deg,#ffd54a,#22d3a6)','KSEB bill savings','Bill with and without solar, as a message')+B('shMore','📊','linear-gradient(135deg,#f857a6,#7b5cff)','Alarms, grid, PDF, CSV','Alarm report, grid and outages, full PDF, spreadsheets');
   openSheet(head+body+'<div class="hint" id="shMsg"></div>');
   $('sheetBox').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openShare(b.dataset.t));
   const on=(id,f)=>{const e=$(id);if(e)e.onclick=f;};
@@ -1071,7 +1088,7 @@ function openShare(tab){ST.shTab=tab;
     on('shAnim',async()=>{$('shMsg').textContent='Making the animation…';await sleep(30);try{const b64=await makeGif(p=>$('shMsg').textContent='Making the animation… '+p+'%');$('shMsg').textContent='';if(NB&&NB.shareImage)NB.shareImage(b64,'solar-day-'+ST.selDate+'.gif',txt());else{const a=document.createElement('a');a.href='data:image/gif;base64,'+b64;a.download='solar-day.gif';a.click();}}catch(e){$('shMsg').textContent=e.message;}});}
   else if(tab!=='more'){const rp=()=>tab==='week'?weekReport():tab==='month'?monthReport():tab==='year'?yearReport():lifeReport();
     on('pImg',()=>shareRep(rp(),'img'));on('pWa',()=>shareRep(rp(),'wa'));on('pPdf',()=>shareRep(rp(),'pdf'));on('pTxt',()=>shareRep(rp(),'txt'));}
-  else{on('shMore',()=>moreShare());on('xSplit',()=>shareRep(splitReport(),'img'));on('xPanels',()=>shareRep(panelReport(),'img'));}
+  else{on('xKseb',()=>shareText(ksebText(),true));on('shMore',()=>moreShare());on('xSplit',()=>shareRep(splitReport(),'img'));on('xPanels',()=>shareRep(panelReport(),'img'));}
 }
 function shareText(t,wa){if(NB&&NB.shareText)NB.shareText(t,wa);else if(wa)window.open('https://wa.me/?text='+encodeURIComponent(t));else navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('Copied'));}
 function shareImg(dataUrl,name,text){if(NB&&NB.shareImage)NB.shareImage(dataUrl.split(',')[1],name,text);else{const a=document.createElement('a');a.href=dataUrl;a.download=name;a.click();}}
@@ -1434,7 +1451,7 @@ function dataAge(t){if(!t)return'';const m=Math.round((Date.now()-t)/60000);retu
 function applyStationMeta(st){
   if(!st)return;const g=(...ks)=>{for(const k of ks){const v=st[k];if(v!=null&&v!=='')return v;}return null;};
   const lat=num(g('locationLat','latitude','lat','plantLatitude')),lon=num(g('locationLng','locationLon','longitude','lng','lon','plantLongitude'));
-  if(lat&&lon&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&!S.latManual){if(S.lat!==lat||S.lon!==lon){S.lat=+lat.toFixed(4);S.lon=+lon.toFixed(4);S.latSet=true;ST.wxAt=0;}}
+  if(lat&&lon&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&!S.latManual&&(!S.placeFix||(Math.abs(lat-S.placeFix.lat)<0.15&&Math.abs(lon-S.placeFix.lon)<0.15))){if(S.lat!==lat||S.lon!==lon){S.lat=+lat.toFixed(4);S.lon=+lon.toFixed(4);S.latSet=true;ST.wxAt=0;}}
   const cap=num(g('installedCapacity','installCapacity','capacity','totalCapacity','pvCapacity'));
   if(cap){const kw=cap>100?cap/1000:cap;if(kw>0.1&&kw<1000){S.stationKwp=kw;syncSize();}}
   const addr=g('locationAddress','address','detailAddress','location','fullAddress');if(addr&&typeof addr==='string')S.stationAddr=addr;
@@ -1904,7 +1921,7 @@ function repCanvas(title,sub,blocks){
       if(b.rows.length>(b.max||14)){x.fillStyle=PAL.i3;x.font=F(24);x.fillText('+ '+(b.rows.length-(b.max||14))+' more',56,y+20);y+=40;}y+=10;}
     else if(b.t==='text'){x.fillStyle=PAL.ink;x.font=F(28);String(b.text).split('\n').forEach(l=>{x.fillText(l,56,y+28);y+=40;});y+=10;}
   }
-  y+=30;x.fillStyle=PAL.i3;x.font=F(24);x.fillText((S.stationName||'Solar Monitor')+' · Solar Monitor · '+fmt(kWp(),2)+' kWp · '+fT(Date.now()),56,y);y+=40;
+  y+=30;x.fillStyle=PAL.i3;x.font=F(24);x.fillText((S.stationName||'Solar Monitor')+(S.place?' · '+S.place:'')+' · '+fmt(kWp(),2)+' kWp · '+fT(Date.now()),56,y);y+=40;
   const o=document.createElement('canvas');o.width=W;o.height=y;o.getContext('2d').drawImage(cv,0,0);return o;
 }
 const LVCOL=['#6aa8ff','#ffc233','#ff5a6e'];
@@ -2015,7 +2032,7 @@ function renderSrc(){const c=$('srcCard');if(!c)return;if(!peOn()){c.hidden=true
              {n:'Proergy',tag:'t2',inv:'Inverter '+(S.devIds.length+1)+(peDevs().length>1?'–'+(S.devIds.length+peDevs().length):''),k:pk,w:pw,kwp:kP,life:sum(P,'etot')}];
   const sh=v=>tot>0&&v!=null?v/tot*100:0;
   $('srcNote').textContent=isToday?'today':parseYmd(date).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
-  $('srcBody').innerHTML=`<div class="srcTot"><div><small>Total ${isToday?'today':'this day'}</small><b>${fmt(tot,2)}<i>kWh</i></b></div>${isToday?`<div><small>Power now</small><b>${fW((tw||0)+(pw||0))}</b></div>`:''}<div><small>Plant size</small><b>${fmt(kT+kP,2)}<i>kWp</i></b></div></div>
+  $('srcBody').innerHTML=`<div class="hint" style="margin:-2px 0 8px">📍 ${esc(plantLine())}</div><div class="srcTot"><div><small>Total ${isToday?'today':'this day'}</small><b>${fmt(tot,2)}<i>kWh</i></b></div>${isToday?`<div><small>Power now</small><b>${fW((tw||0)+(pw||0))}</b></div>`:''}<div><small>Plant size</small><b>${fmt(kT+kP,2)}<i>kWp</i></b></div></div>
    <div class="srcBar">${sys.map(x=>`<i class="${x.tag}" style="width:${sh(x.k)}%"></i>`).join('')}</div>
    <div class="srcRows">${sys.map(x=>`<div class="srcRow"><span class="tag ${x.tag}">${x.n}</span><span class="sub">${x.inv}${x.kwp?' · '+fmt(x.kwp,2)+' kWp':''}</span>
      <b>${x.k!=null?fmt(x.k,2)+' kWh':'--'}</b><span class="pct">${x.k!=null&&tot>0?fmt(sh(x.k),0)+'%':''}</span>
@@ -2025,7 +2042,50 @@ function renderSrc(){const c=$('srcCard');if(!c)return;if(!peOn()){c.hidden=true
 function renderAcct(){if(!$('acTsun'))return;const ok=!!TOK;
   $('acTsun').innerHTML=`<span>Signed in as</span><b>${esc(S.user||'--')}</b><span>Status</span><b style="color:${ok?'var(--good)':'var(--bad)'}">${ok?'connected':'signed out'}</b><span>Plant</span><b>${esc(S.stationName||'--')}</b><span>Inverters</span><b>${S.devIds.length}</b><span>Remember login</span><b>${S.keep?'yes':'no'}</b>`;
   $('acctSum').textContent=(ok?'TSUN ✓':'TSUN ✗')+(peOn()?' · Proergy ✓':'');}
-function renderV3(){try{renderAcct();}catch(e){}try{renderSrc();}catch(e){log('split view: '+e.message);}try{renderPe();}catch(e){log('proergy view: '+e.message);}try{renderAlm();}catch(e){log('alarms view: '+e.message);}try{renderAllData();}catch(e){log('data view: '+e.message);}renderGO().catch(e=>log('grid view: '+e.message));}
+
+/* ================= KSEB bill estimate (LT-1 domestic, 01-04-2025 to 31-03-2027) ================= */
+const KSEB={tele:[[50,3.35,50,130],[100,4.25,85,175],[150,5.35,105,205],[200,7.20,140,215],[250,8.50,160,235]],
+  non:[[300,6.75,220,240],[350,7.60,240,250],[400,7.95,260,260],[500,8.25,286,285],[1e9,9.20,310,310]]};
+function ksebMonth(u){u=Math.max(0,Math.round(u));const ph=Number(S.kPhase)===3;let e=0,fc=0;
+  if(u<=250){let prev=0;for(const[up,r,f1,f3]of KSEB.tele){if(u>prev)e+=(Math.min(u,up)-prev)*r;if(u<=up){fc=ph?f3:f1;break;}prev=up;}}
+  else{const sl=KSEB.non.find(x=>u<=x[0]);e=u*sl[1];fc=ph?sl[3]:sl[2];}
+  const duty=e*(Number(S.kDuty)||0)/100,fuel=u*(Number(S.kFuel)||0);return{u,energy:e,fixed:fc,duty,fuel,total:e+fc+duty+fuel};}
+const ksebBill=units2m=>{const m=ksebMonth(units2m/2);return{u:units2m,energy:m.energy*2,fixed:m.fixed*2,duty:m.duty*2,fuel:m.fuel*2,total:m.total*2};};
+function genSum(days){let g=0,n=0;for(let i=0;i<days;i++){const d=addDays(todayStr(),-i);const v=dK(d);if(v!=null){g+=v;n++;}}return{g,n};}
+function ksebCalc(){const P=genSum(60);const G=P.n?P.g*60/P.n:0;/* scale to a full 2-month bill if some days are missing */
+  let C,I,E;const self=(Number(S.kSelf)||50)/100;
+  if(S.kMode==='bill'&&S.kImp!==''&&S.kImp!=null){I=Number(S.kImp)||0;E=Number(S.kExp)||0;C=Math.max(0,I+G-E);}
+  else{C=(Number(S.kUse)||0)*2;}
+  const without=ksebBill(C);let withS,credit=0,banked=0,note='';
+  if(S.kMeter==='nb'){const su=Math.min(G*self,C);I=C-su;E=G-su;withS=ksebBill(I);credit=E*(Number(S.kSettle)||0);note='Net billing: imports at the KSEB tariff, exports paid at ₹'+fmt(Number(S.kSettle)||0,2)+'/unit.';}
+  else{const net=C-G;withS=ksebBill(Math.max(0,net));if(net<0){banked=-net;credit=banked*(Number(S.kSettle)||0);}note='Net metering: you pay only for imported minus exported units'+(banked?'; extra '+fmt(banked,0)+' units are banked and paid at ₹'+fmt(Number(S.kSettle)||0,2)+'/unit at settlement':'')+'.';}
+  const save=without.total-withS.total+credit;const Y=genSum(365);const yG=Y.n>=300?Y.g:G*6;
+  const net=(Number(S.cost)||0)-(Number(S.subsidy)||0);const yearSave=save*6;
+  return{G,days:P.n,C,without,withS,credit,banked,save,rate:G>0?save/G:null,yG,yearSave,payback:net>0&&yearSave>0?net/yearSave:null,note};}
+function renderKseb(){const c=$('ksebCard');if(!c)return;const k=ksebCalc();ST.kRate=k.rate;
+  $('kNote').textContent='one bill · 2 months';
+  const row=(l,a,b)=>`<span>${l}</span><b>${a}</b><b>${b}</b>`;
+  $('kBody').innerHTML=`<div class="srcTot"><div><small>Saved this bill</small><b>${rupee(k.save)}</b></div><div><small>Per year</small><b>${rupee(k.yearSave)}</b></div><div><small>Value per unit</small><b>${k.rate!=null?'₹'+fmt(k.rate,2):'--'}</b></div></div>
+   <div class="kgrid"><span></span><b class="hd">Without solar</b><b class="hd">With solar</b>
+    ${row('Units billed',fmt(k.without.u,0),fmt(k.withS.u,0))}${row('Energy charge',rupee(k.without.energy),rupee(k.withS.energy))}${row('Fixed charge',rupee(k.without.fixed),rupee(k.withS.fixed))}
+    ${row('Duty + fuel',rupee(k.without.duty+k.without.fuel),rupee(k.withS.duty+k.withS.fuel))}${row('<b>KSEB bill</b>','<b>'+rupee(k.without.total)+'</b>','<b>'+rupee(k.withS.total)+'</b>')}
+    ${k.credit?row('Paid for surplus','',rupee(k.credit)):''}</div>
+   <div class="hint" style="margin-top:6px">Solar in the last 60 days: <b>${fmt(k.G,0)} kWh</b>${k.days<60?' (from '+k.days+' days, scaled)':''} · household use ${fmt(k.C/2,0)} units/month${S.kMode==='bill'?' (from your bill)':''}. ${k.note}</div>
+   ${k.payback?`<div class="hint">Payback: about <b>${fmt(k.payback,1)} years</b> on ${rupee((Number(S.cost)||0)-(Number(S.subsidy)||0))} after subsidy.</div>`:''}`;
+  const set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v??'';};
+  set('kUse',S.kUse);set('kImp',S.kImp);set('kExp',S.kExp);set('kPhase',S.kPhase);set('kMeter',S.kMeter);set('kFuel',S.kFuel);set('kDuty',S.kDuty);set('kSettle',S.kSettle);set('kSelf',S.kSelf);set('kCost',S.cost);set('kSub',S.subsidy);
+  $('kMode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.kMode));$('kUseRow').hidden=S.kMode==='bill';$('kBillRow').hidden=S.kMode!=='bill';}
+[['kUse','kUse'],['kImp','kImp'],['kExp','kExp'],['kPhase','kPhase'],['kMeter','kMeter'],['kFuel','kFuel'],['kDuty','kDuty'],['kSettle','kSettle'],['kSelf','kSelf'],['kCost','cost'],['kSub','subsidy']].forEach(([id,k])=>{$(id).onchange=e=>{S[k]=e.target.value===''?'':(isNaN(e.target.value)?e.target.value:Number(e.target.value));saveS();renderKseb();try{renderAll();}catch(x){}};});
+$('kMode').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.kMode=b.dataset.v;saveS();renderKseb();});
+blendRate=function(){return ST.kRate!=null&&isFinite(ST.kRate)&&ST.kRate>0?ST.kRate:(Number(S.tariff)||0);};
+function ksebText(){const k=ksebCalc();return`💡 *${S.stationName}* — KSEB estimate (2 months)\nSolar: ${fmt(k.G,0)} kWh\nBill without solar: ${rupee(k.without.total)}\nBill with solar: ${rupee(k.withS.total)}${k.credit?'\nSurplus paid: '+rupee(k.credit):''}\nSaved: *${rupee(k.save)}* (about ${rupee(k.yearSave)} a year)${k.payback?'\nPayback: about '+fmt(k.payback,1)+' years':''}\n\nKSEB LT-1 domestic tariff 2025-27, ${S.kMeter==='nb'?'net billing':'net metering'}, ${Number(S.kPhase)===3?'three':'single'} phase.`;}
+/* plant facts the owner gave: Kalladikode, Palakkad · TSUN 6 × 600 W · Proergy 2 × 550 W */
+if(!S.cfg42){S.cfg42=true;S.kwpManual=true;S.panels=6;S.panelW=600;S.place='Kalladikode, Palakkad';S.lat=10.8968;S.lon=76.5373;S.latSet=true;S.placeFix={lat:10.8968,lon:76.5373};ST.wxAt=0;if(S.cost===60000&&S.subsidy===30000){S.cost='';S.subsidy='';}
+  if(S.pe){S.pe.panels=2;S.pe.panelW=550;S.pe.kwp=1.1;S.pe.kwpSet=true;}
+  Object.assign(S,{kMode:S.kMode||'use',kUse:S.kUse??250,kPhase:S.kPhase||1,kMeter:S.kMeter||'net',kFuel:S.kFuel??0.10,kDuty:S.kDuty??10,kSettle:S.kSettle??3.08,kSelf:S.kSelf??50});saveS();}
+if(!S.peDefault)S.peDefault={panels:2,panelW:550};
+function plantLine(){const t=tsunKwp(),p=peKwp();return(S.place?S.place+' · ':'')+'TSUN '+(S.kwpManual?S.panels+' × '+S.panelW+' W = ':'')+fmt(t,2)+' kWp'+(peOn()?' · Proergy '+(S.pe.panels?S.pe.panels+' × '+S.pe.panelW+' W = ':'')+fmt(p,2)+' kWp':'')+' · total '+fmt(t+p,2)+' kWp';}
+function renderV3(){try{renderKseb();}catch(e){log('kseb view: '+e.message);}try{renderAcct();}catch(e){}try{renderSrc();}catch(e){log('split view: '+e.message);}try{renderPe();}catch(e){log('proergy view: '+e.message);}try{renderAlm();}catch(e){log('alarms view: '+e.message);}try{renderAllData();}catch(e){log('data view: '+e.message);}renderGO().catch(e=>log('grid view: '+e.message));}
 
 $('goSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.goDays=Number(b.dataset.d);ST.goN=20;localStorage.setItem('ts_godays',ST.goDays);renderGO();});
 $('goLoad').onclick=async()=>{$('goLoad').disabled=true;try{const n=await loadGridDays(ST.goDays,t=>$('goMsg').textContent=t);$('goMsg').textContent=n?'Loaded '+n+' day'+(n>1?'s':'')+'.':'TSUN had no voltage history for those days.';}catch(e){$('goMsg').textContent=e.message;}$('goLoad').disabled=false;renderGO();};
@@ -2117,7 +2177,7 @@ async function peConnect(user,pass){
   const sites=[...new Set([...(S.pe&&S.pe.site?[S.pe.site]:[]),...found,...PE_SITES])];
   for(const s of sites){try{await peLogin(user,pw,s);site=s;break;}catch(e){if(!err||(err.http===404||err.http===0))err=e;}}
   if(!site)throw err||new Error('Sign-in failed');
-  S.pe=Object.assign({},S.pe||{},{user,pw,site});saveS();await peSetup(true);return S.pe;}
+  S.pe=Object.assign({},S.pe||{},{user,pw,site});if(!S.pe.kwpSet&&S.peDefault){S.pe.panels=S.peDefault.panels;S.pe.panelW=S.peDefault.panelW;S.pe.kwp=S.pe.panels*S.pe.panelW/1000;S.pe.kwpSet=true;}saveS();await peSetup(true);return S.pe;}
 async function peSetup(force){
   if(!peOn())return;if(!force&&S.pe.stationId&&peDevs().length&&Date.now()-(S.pe.setupAt||0)<6*3600000)return;
   const st=peRecs(peData(await peHttp('GET','/biz/v1/biz/station',{q:{pageSize:999,pageNum:1}})));ST.peStations=st;
