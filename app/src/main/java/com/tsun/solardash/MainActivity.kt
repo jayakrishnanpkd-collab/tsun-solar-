@@ -51,6 +51,10 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         web.settings.databaseEnabled = true
         web.settings.setGeolocationEnabled(true)
+        // Follow the phone's font size only up to +15%, so large-font phones keep the layout readable
+        val fs = resources.configuration.fontScale
+        web.settings.textZoom = (minOf(maxOf(fs, 0.9f), 1.15f) * 100).toInt()
+        web.setBackgroundColor(0xFF0D1020.toInt())
         // Lock the page down: only the app's own page may run, it cannot read other files,
         // and links to other sites open in the browser instead of inside the app.
         web.settings.allowContentAccess = false

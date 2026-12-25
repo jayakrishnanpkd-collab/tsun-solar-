@@ -164,6 +164,37 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 .geo{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .geo button{text-align:left}
 
+
+/* ---- phones: narrow screens and large font sizes (e.g. OnePlus Nord 2 with bigger display size) ---- */
+html,body{overflow-x:hidden}
+.card{min-width:0}.card *{overflow-wrap:anywhere}
+@media (max-width:430px){
+  .wrap{gap:10px}
+  .card{padding:12px;border-radius:16px}
+  .top{padding:8px 10px!important;margin:0 -10px!important}
+  h1{font-size:21px}
+  .pill{font-size:12px;max-width:100%}
+  #statTxt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .stamp{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toprow .btn{min-height:38px;padding:6px 12px}
+  .datebar{display:grid;grid-template-columns:40px minmax(0,1fr) 40px auto;gap:6px;margin-top:6px}
+  .datebar .btn{min-height:38px;padding:4px 8px}
+  .datebar .fld{min-width:0;padding:6px 8px;font-size:15px}
+  .hero{grid-template-columns:1fr;justify-items:center;gap:10px}
+  .hero .stats{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hero .stat{padding:8px 9px}.hero .stat .v{font-size:18px}.hero .stat .k{font-size:11px}
+  .ring{width:150px;height:150px}
+  .srcTot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.srcTot b{font-size:20px}
+  .srcRow{grid-template-columns:auto minmax(0,1fr) auto}
+  .srcRow .tag{font-size:11.5px}.srcRow .sub{grid-column:2;font-size:11.5px}
+  .srcRow b{grid-column:3;grid-row:1}.srcRow .pct{grid-column:3;grid-row:2;text-align:right}
+  .srcRow .sub2{font-size:11.5px}
+  .gts{gap:6px}.gt b{font-size:19px}
+  .seg button{padding:6px 8px;font-size:13.5px}
+  .chips .chip{font-size:12.5px}
+  .card h2{font-size:17px}
+}
+@media (max-width:340px){.hero .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.srcTot{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -382,7 +413,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='4.0';
+const APP_VER='4.1';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1528,11 +1559,11 @@ function renderFlow(r,rec){
     g+=`<path d="${path}" stroke="rgba(255,255,255,.1)" stroke-width="4" fill="none" stroke-linecap="round"/>`+dots(path,p.w??p.p,PVG[(p.inv??i)%4][0]);
     g+=`<g transform="translate(6,${y-24})"><path d="M8 0h52l8 40H0z" fill="url(#pg${i})"/><path d="M25 0l-3 40M43 0l3 40M3 13h62M1 27h66" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>
       ${(p.w??p.p??0)>3?`<rect x="0" y="0" width="16" height="40" fill="rgba(255,255,255,.35)" transform="skewX(-15)"><animate attributeName="x" values="-20;80" dur="3s" repeatCount="indefinite"/></rect>`:''}</g>`;
-    g+=`<text x="40" y="${y+31}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="600">${dayMode?fmt(p.day,2)+' kWh':fW(p.p)}</text><text x="40" y="${y-29}" text-anchor="middle" font-size="9.5" fill="var(--ink-3)">${lbl(p,i)}${p.v!=null?' · '+fmt(p.v,0)+'V':''}</text>`;});
+    g+=`<text x="40" y="${y+31}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="600">${dayMode?fmt(p.day,2)+' kWh':fW(p.p)}</text><text x="2" y="${y-29}" text-anchor="start" font-size="9.5" fill="var(--ink-3)">${lbl(p,i)}${p.v!=null?' · '+fmt(p.v,0)+'V':''}</text>`;});
   const outPath=`M${invX+30},${invY} L${outX-26},${invY}`;
   g+=`<path d="${outPath}" stroke="rgba(255,255,255,.1)" stroke-width="5" fill="none" stroke-linecap="round"/>`+dots(outPath,dayMode?(totDay>0?400:0):pac,'#22d3a6');
   g+=`<rect x="${invX-30}" y="${invY-34}" width="60" height="68" rx="12" fill="url(#ig)" stroke="rgba(255,255,255,.18)"/>
-     <text x="${invX}" y="${invY-14}" text-anchor="middle" font-size="9.5" fill="#8b90b8">TSUN</text><text x="${invX}" y="${invY+3}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">${dayMode?fmt(totDay,2):pac!=null?(pac>=1000?fmt(pac/1000,2)+'k':fmt(pac,0)):'--'}</text><text x="${invX}" y="${invY+18}" text-anchor="middle" font-size="9.5" fill="#8b90b8">${dayMode?'kWh day':'W AC'}</text>
+     <text x="${invX}" y="${invY-14}" text-anchor="middle" font-size="9.5" fill="#8b90b8">${peOn()?'ALL':'TSUN'}</text><text x="${invX}" y="${invY+3}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">${dayMode?fmt(totDay,2):pac!=null?(pac>=1000?fmt(pac/1000,2)+'k':fmt(pac,0)):'--'}</text><text x="${invX}" y="${invY+18}" text-anchor="middle" font-size="9.5" fill="#8b90b8">${dayMode?'kWh day':'W AC'}</text>
      <circle cx="${invX+21}" cy="${invY-24}" r="4" fill="${(pac||0)>3||dayMode?'#2ee59d':'#6b6f99'}">${(pac||0)>3?'<animate attributeName="opacity" values="1;.3;1" dur="1.6s" repeatCount="indefinite"/>':''}</circle>`;
   // home and grid
   g+=`<g transform="translate(${outX-40},${invY-30})"><path d="M20 2 L40 19 H35 V40 H5 V19 H0 Z" fill="url(#og)"/><rect x="15" y="27" width="10" height="13" fill="#0d1020" opacity=".55"/></g>
