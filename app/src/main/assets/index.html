@@ -17,6 +17,8 @@
 :root[data-theme="light"]{--bg:#f3f4fb;--bg2:#e9ebf7;--card:#ffffff;--card2:#f1f2fb;--ink:#151833;--ink-2:#40456e;--ink-3:#7a7fa3;--line:#dde0f0;--grid:#eceef8;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+.plg{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12.5px;grid-column:1/-1}.plg span{display:flex;align-items:center;gap:5px}.plg i{width:14px;height:14px;border-radius:4px;display:inline-block}.plg em{font-style:normal;color:var(--ink-3);font-family:var(--f-mono);font-size:11.5px}
+.pband{display:inline-block;font-size:11px;font-weight:700;background:rgba(0,0,0,.25);border-radius:999px;padding:1px 8px;margin-bottom:4px;position:relative;z-index:2}
 .kgrid{display:grid;grid-template-columns:auto 1fr 1fr;gap:5px 10px;font-size:13px;margin-top:4px}.kgrid span{color:var(--ink-3)}.kgrid b{font-family:var(--f-mono);font-weight:500;text-align:right}.kgrid .hd{font-family:var(--f-body);font-size:11.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em}
 .shTabs{display:flex;flex-wrap:wrap;margin-bottom:8px}.shTabs button{flex:1 1 auto}
 .signbox{padding:18px 16px}.brand{display:flex;gap:12px;align-items:center;margin-bottom:14px}.brand .logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,rgba(255,194,51,.18),rgba(58,107,255,.18));display:grid;place-items:center}.brand .logo svg{width:40px;height:40px}
@@ -430,7 +432,7 @@ html,body{overflow-x:hidden}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='4.2';
+const APP_VER='4.3';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -712,7 +714,10 @@ function syncSize(){if(S.kwpManual)return;const n=S.pvInputs||Number(S.panels)||
 function sizeNote(){const e=$('sizeNote');if(!e)return;const pe=peKwp();const tail=pe?' · Proergy '+fmt(pe,2)+' kWp · total '+fmt(kWp(),2)+' kWp':'';
   if(S.kwpManual){e.textContent='TSUN (your setting): '+S.panels+' × '+S.panelW+' W = '+fmt(tsunKwp(),2)+' kWp'+(S.stationKwp?' (TSUN app says '+fmt(S.stationKwp,2)+')':'')+tail;$('sizeReset').hidden=!S.stationKwp;}
   else{e.textContent=S.stationKwp?'TSUN: '+fmt(S.stationKwp,2)+' kWp, '+S.panels+' panels of about '+S.panelW+' W'+tail+'. Change the fields to correct it.':'Plant size not read from TSUN yet.'+tail;$('sizeReset').hidden=true;}}
-const ratedW=()=>ST.cur.rated||(ST.invs[0]&&ST.invs[0].dec.rated)||null;
+const ratedW=()=>{let w=0;(ST.invs||[]).forEach(x=>{w+=x.dec.rated||(x.pe?1000:0);});
+  if(typeof peOn==='function'&&peOn()&&!(ST.invs||[]).some(x=>x.pe))w+=1000*peDevs().length;
+  if(!(ST.invs||[]).some(x=>x.dec.rated)&&!w)return ST.cur&&ST.cur.rated||null;
+  if(!(ST.invs||[]).filter(x=>!x.pe).some(x=>x.dec.rated))w+=1000*S.devIds.length;return w||null;};
 async function loadWeather(){
   const u=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&hourly=global_tilted_irradiance,temperature_2m,cloud_cover&current=temperature_2m,weather_code,cloud_cover,is_day&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&tilt=${S.tilt}&azimuth=${S.az}&past_days=60&forecast_days=3&timezone=auto&timeformat=unixtime`;
   const r=await http('GET',u,{},'');
@@ -817,11 +822,25 @@ function PL(rec){
   let e=0;const out=c.map((p,i)=>{if(i){const dt=(p[0]-c[i-1][0])/3600000;if(dt>0&&dt<0.6)e+=(p[1]+c[i-1][1])/2*dt/1000;}const f=e/eAll;
     return{t:p[0],p:p[1],e:+(f*eTot).toFixed(2),v:null,f:null,tc:null,pv:pan.map(x=>{const sh=tot>0?(x.day||0)/tot:1/pan.length;return[null,null,Math.round(p[1]*sh/0.96),+((x.day||0)*f).toFixed(2),x.inv,x.j];}),syn:1};});
   _PL.set(key,out);return out;}
+
+/* Proergy panels for a day/time that only has TSUN panel data */
+function pePanelsFor(rec,t){if(typeof peOn!=='function'||!peOn())return[];const nT=S.devIds.length;const n=Number(S.pe.panels)||2;
+  let day=null;if(rec.date===todayStr()){let v=0,a=false;ST.invs.filter(x=>x.pe).forEach(x=>{if(x.dec.eday!=null){v+=x.dec.eday;a=true;}});day=a?v:null;}else{const e=DAILY[rec.date];day=e&&e.pe!=null?e.pe:(PEDAY[rec.date]??null);}
+  let w=null,eSoFar=null;if(t&&rec.pe&&rec.pe.length){let b=null,e=0;for(let i=0;i<rec.pe.length;i++){const P=rec.pe[i];if(i){const dt=(P[0]-rec.pe[i-1][0])/3600000;if(dt>0&&dt<0.6&&P[0]<=t)e+=(P[1]+rec.pe[i-1][1])/2*dt/1000;}if(!b||Math.abs(P[0]-t)<Math.abs(b[0]-t))b=P;}if(b&&Math.abs(b[0]-t)<=12*60000)w=b[1];eSoFar=e;}
+  const dd=eSoFar!=null&&t?eSoFar:day;
+  return[...Array(n)].map((_,j)=>({v:null,i:null,p:w!=null?w/n:null,day:dd!=null?+(dd/n).toFixed(2):null,inv:nT,j,est:true}));}
+function withPe(pvs,rec,t){if(typeof peOn!=='function'||!peOn())return pvs;const nT=S.devIds.length;if((pvs||[]).some(p=>p.inv!=null&&p.inv>=nT))return pvs;if(!(pvs||[]).length)return pvs;return[...pvs,...pePanelsFor(rec,t)];}
+/* panel colour from production: share of the best panel's energy (or power early in the day) */
+const PBANDS=[['top','Top','≥95%',['#22e39a','#0fa37a']],['good','Good','85–95%',['#3ab0ff','#2763d8']],['fair','Fair','70–85%',['#ffc233','#ff8a2a']],['low','Low','<70%',['#ff5a6e','#c2185b']],['idle','Idle','no output',['#5b6390','#343a63']]];
+const pRate=x=>(x.inv!=null&&x.inv>=S.devIds.length?Number(S.pe&&S.pe.panelW)||550:Number(S.panelW)||600)/600; /* compare per watt of panel */
+function pBand(p,all){const val=x=>((x.day!=null&&all.some(y=>(y.day||0)>0.05))?(x.day||0):(x.w??x.p??0))/pRate(x);const best=Math.max(0,...all.map(val));const v=val(p);
+  if(!(best>0.05)||!(v>0.0001)&&!(best>0.05))return PBANDS[4];if(!(v>0))return PBANDS[3];const r=v/best;return r>=0.95?PBANDS[0]:r>=0.85?PBANDS[1]:r>=0.70?PBANDS[2]:PBANDS[3];}
+function pLegend(){return`<div class="plg">${PBANDS.map(b=>`<span><i style="background:linear-gradient(135deg,${b[3][0]},${b[3][1]})"></i>${b[1]} <em>${b[2]}</em></span>`).join('')}</div><div class="hint" style="margin-top:2px">Colour = each panel's energy per watt of panel, compared with the best panel${peOn()?' · “est.” = Proergy panel, split from its inverter total':''}.</div>`;}
 function viewReading(rec,idx){
   const isToday=rec.date===todayStr();
-  if(idx!=null&&PL(rec)[idx]){const s=PL(rec)[idx];return{t:s.t,pac:s.p,e:s.e,v:s.v,f:s.f,i:null,tc:s.tc,pv:(s.pv||[]).map(a=>({v:a[0],i:a[1],p:a[2],day:a[3],inv:a[4]??undefined,j:a[5]??undefined}))};}
+  if(idx!=null&&PL(rec)[idx]){const s=PL(rec)[idx];return{t:s.t,pac:s.p,e:s.e,v:s.v,f:s.f,i:null,tc:s.tc,pv:withPe((s.pv||[]).map(a=>({v:a[0],i:a[1],p:a[2],day:a[3],inv:a[4]??undefined,j:a[5]??undefined})),rec,s.t)};}
   if(isToday&&ST.cur&&ST.cur.pv)return{t:ST.lastData,pac:ST.cur.pac,e:ST.cur.eday,v:ST.cur.vac,f:ST.cur.freq,i:ST.cur.iac,tc:ST.cur.temp,pv:ST.cur.pv,live:1};
-  const s=rec.samples[rec.samples.length-1];if(s)return{t:s.t,pac:s.p,e:s.e,v:s.v,f:s.f,tc:s.tc,pv:(s.pv||[]).map(a=>({v:a[0],i:a[1],p:a[2],day:a[3],inv:a[4]??undefined,j:a[5]??undefined}))};
+  const s=rec.samples[rec.samples.length-1];if(s)return{t:s.t,pac:s.p,e:s.e,v:s.v,f:s.f,tc:s.tc,pv:withPe((s.pv||[]).map(a=>({v:a[0],i:a[1],p:a[2],day:a[3],inv:a[4]??undefined,j:a[5]??undefined})),rec,null)};
   return{pac:null,pv:[]};
 }
 let PLAY=null;
@@ -854,12 +873,12 @@ function renderHero(rec,pts,r){
 }
 /* ---------- panels ---------- */
 function renderPanels(r,rec){
-  let pvs=r.pv||[];const pastView=rec.date!==todayStr()&&PLAY==null;if(pastView&&rec.devDay&&devDayPanels(rec.devDay).length)pvs=[];if(!pvs.length&&rec.devDay)pvs=devDayPanels(rec.devDay).map(p=>({day:p.day,inv:p.inv,j:p.j,p:null,v:null,i:null}));const isToday=rec.date===todayStr();
+  let pvs=r.pv||[];const pastView=rec.date!==todayStr()&&PLAY==null;if(pastView&&rec.devDay&&devDayPanels(rec.devDay).length)pvs=[];if(!pvs.length&&rec.devDay)pvs=withPe(devDayPanels(rec.devDay).map(p=>({day:p.day,inv:p.inv,j:p.j,p:null,v:null,i:null})),rec,null);const isToday=rec.date===todayStr();
   const life=isToday&&PLAY==null?(ST.cur.pv||[]).map(p=>p.tot):[];
   const panelSvg=`<svg class="panel" viewBox="0 0 84 70"><path d="M8 6h68l8 58H0z" fill="#fff"/><path d="M28 6l-6 58M56 6l6 58M4 26h76M2 45h80" stroke="rgba(0,0,0,.35)" stroke-width="2"/></svg>`;
-  $('pvCards').innerHTML=pvs.length?pvs.map((p,i)=>`<div class="pv c${(p.inv??i)%4}">${(p.p||0)>5?'<div class="shine"></div>':''}${panelSvg}
-     <div class="t">${p.inv!=null&&S.devIds.length>1?`INVERTER ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`}</div><div class="w">${p.p!=null&&!pastView?fW(p.p):fmt(p.day,2)+' kWh'}</div><div class="va">${p.p!=null&&!pastView?(p.v!=null?fmt(p.v,1)+' V':'')+(p.i!=null?' · '+fmt(p.i,2)+' A':''):(pastView?'day total from TSUN':'')}</div>
-     ${pastView?'':`<div class="kwh">${isToday?'Today':'That day'} <b>${fmt(p.day,2)}</b> kWh</div>`}${life[i]!=null?`<div class="va" style="opacity:.8">Lifetime ${fmt(life[i],0)} kWh</div>`:''}</div>`).join(''):'<div class="empty">No panel readings yet.</div>';
+  $('pvCards').innerHTML=pvs.length?pvs.map((p,i)=>{const bd=pBand(Object.assign({},p,pastView?{p:null}:{}),pastView?pvs.map(x=>Object.assign({},x,{p:null})):pvs);return`<div class="pv" style="background:linear-gradient(140deg,${bd[3][0]},${bd[3][1]})">${(p.p||0)>5?'<div class="shine"></div>':''}${panelSvg}
+     <span class="pband">${bd[1]}${p.est?' · est.':''}</span><div class="t">${p.inv!=null&&(S.devIds.length>1||peOn())?`INVERTER ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`}</div><div class="w">${p.p!=null&&!pastView?fW(p.p):fmt(p.day,2)+' kWh'}</div><div class="va">${p.p!=null&&!pastView?(p.v!=null?fmt(p.v,1)+' V':'')+(p.i!=null?' · '+fmt(p.i,2)+' A':''):(pastView?(p.est?'estimate from Proergy':'day total from TSUN'):'')}</div>
+     ${pastView?'':`<div class="kwh">${isToday?'Today':'That day'} <b>${fmt(p.day,2)}</b> kWh</div>`}${life[i]!=null?`<div class="va" style="opacity:.8">Lifetime ${fmt(life[i],0)} kWh</div>`:''}</div>`;}).join('')+pLegend():'<div class="empty">No panel readings yet.</div>';
   let issue='';
   if(pvs.length>=2){const d=pvs.map(p=>p.day||0);const mx=Math.max(...d),mn=Math.min(...d);const gap=mx>0.3?(mx-mn)/mx*100:0;
     const vs=pvs.map(p=>p.v||0);
@@ -1556,8 +1575,8 @@ async function autoFetchInner(force,run){
 /* ---------- power flow from each panel ---------- */
 function renderFlow(r,rec){
   let pvs=r.pv&&r.pv.length?r.pv:[];
-  if(!pvs.length&&rec.devDay)pvs=devDayPanels(rec.devDay).map(x=>({p:null,v:null,day:x.day,inv:x.inv,j:x.j}));
-  if(!pvs.length)pvs=[...Array(S.pvInputs||2)].map(()=>({p:null}));
+  if(!pvs.length&&rec.devDay)pvs=withPe(devDayPanels(rec.devDay).map(x=>({p:null,v:null,day:x.day,inv:x.inv,j:x.j})),rec,null);
+  if(!pvs.length)pvs=[...Array((S.pvInputs||2)+(peOn()?Number(S.pe.panels)||2:0))].map(()=>({p:null}));
   const dayMode=pvs.every(p=>p.p==null)&&pvs.some(p=>p.day!=null); /* past day without readings: show kWh */
   const n=pvs.length;const W=360,H=Math.max(200,n*82+30);
   const totDay=pvs.reduce((a,p)=>a+(p.day||0),0);
@@ -1565,15 +1584,15 @@ function renderFlow(r,rec){
   const maxDay=Math.max(0.01,...pvs.map(p=>p.day||0));
   if(dayMode)pvs=pvs.map(p=>Object.assign({},p,{w:(p.day||0)/maxDay*400}));
   const maxP=Math.max(250,...pvs.map(p=>p.w??p.p??0));
-  const lbl=(p,i)=>p.inv!=null&&S.devIds.length>1?`INV ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`;
+  const lbl=(p,i)=>p.inv!=null&&(S.devIds.length>1||peOn())?`INV ${p.inv+1} · PV${p.j+1}`:`PANEL ${i+1}`;
   const dots=(path,w,col,id)=>{if(!(w>3))return'';const k=Math.max(1,Math.min(4,Math.round(1+3*w/maxP)));const dur=Math.max(0.9,3.2-2.3*Math.min(1,w/maxP));let o='';
     for(let i=0;i<k;i++)o+=`<circle r="${3.4+Math.min(2,w/300)}" fill="${col}" filter="url(#fg)"><animateMotion dur="${dur.toFixed(2)}s" repeatCount="indefinite" begin="-${(i*dur/k).toFixed(2)}s" path="${path}"/></circle>`;return o;};
   let g=`<defs><filter id="fg" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <linearGradient id="ig" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b335f"/><stop offset="1" stop-color="#151a38"/></linearGradient>
     <linearGradient id="og" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22d3a6"/><stop offset="1" stop-color="#11a0c8"/></linearGradient>
-    ${pvs.map((_,i)=>`<linearGradient id="pg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${PVG[i%4][0]}"/><stop offset="1" stop-color="${PVG[i%4][1]}"/></linearGradient>`).join('')}</defs>`;
+    ${pvs.map((p,i)=>{const c=pBand(p,pvs)[3];return`<linearGradient id="pg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>`;}).join('')}</defs>`;
   pvs.forEach((p,i)=>{const y=n===1?invY:20+i*((H-40-44)/(n-1))+22;const path=`M78,${y} C140,${y} 140,${invY} ${invX-30},${invY}`;
-    g+=`<path d="${path}" stroke="rgba(255,255,255,.1)" stroke-width="4" fill="none" stroke-linecap="round"/>`+dots(path,p.w??p.p,PVG[(p.inv??i)%4][0]);
+    g+=`<path d="${path}" stroke="rgba(255,255,255,.1)" stroke-width="4" fill="none" stroke-linecap="round"/>`+dots(path,p.w??p.p,pBand(p,pvs)[3][0]);
     g+=`<g transform="translate(6,${y-24})"><path d="M8 0h52l8 40H0z" fill="url(#pg${i})"/><path d="M25 0l-3 40M43 0l3 40M3 13h62M1 27h66" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>
       ${(p.w??p.p??0)>3?`<rect x="0" y="0" width="16" height="40" fill="rgba(255,255,255,.35)" transform="skewX(-15)"><animate attributeName="x" values="-20;80" dur="3s" repeatCount="indefinite"/></rect>`:''}</g>`;
     g+=`<text x="40" y="${y+31}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="600">${dayMode?fmt(p.day,2)+' kWh':fW(p.p)}</text><text x="2" y="${y-29}" text-anchor="start" font-size="9.5" fill="var(--ink-3)">${lbl(p,i)}${p.v!=null?' · '+fmt(p.v,0)+'V':''}</text>`;});
@@ -1586,7 +1605,7 @@ function renderFlow(r,rec){
   g+=`<g transform="translate(${outX-40},${invY-30})"><path d="M20 2 L40 19 H35 V40 H5 V19 H0 Z" fill="url(#og)"/><rect x="15" y="27" width="10" height="13" fill="#0d1020" opacity=".55"/></g>
       <g transform="translate(${outX+8},${invY-34}) scale(.75)" stroke="#9aa0c8" stroke-width="3" fill="none" stroke-linecap="round"><path d="M20 0 L6 60 M20 0 L34 60 M8 18 H32 M4 34 H36 M12 8 H28 M9 47 L31 47"/></g>
      <text x="${outX}" y="${invY+30}" text-anchor="middle" font-size="10" fill="var(--ink-3)">Home + KSEB</text><text x="${outX}" y="${invY+45}" text-anchor="middle" font-size="11" fill="var(--ink)">${r.v!=null?fmt(r.v,1)+' V':''}</text>`;
-  $('flow').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+  $('flow').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>${pLegend().replace(/<div class="hint"[\s\S]*$/,'')}`;
   $('flowStamp').textContent=dayMode?'day totals from TSUN':r.t?'data '+stampOf(r.t):'';
 }
 /* ---------- yield ---------- */
@@ -2221,6 +2240,7 @@ function peDecodeRaw(raw){ /* the Proergy app's own inverter page */
   const d=peDecode(peFields(raw));if(!raw||typeof raw!=='object')return d;
   if(Array.isArray(raw.pvList)&&raw.pvList.length)d.pv=raw.pvList.map((p,i)=>{const v=num(p.volt??p.voltage??p.v),c=num(p.curr??p.current??p.i);let w=num(p.power??p.p);if(w==null&&v!=null&&c!=null)w=v*c;
     const day=peUnitNum(p.dayPowerGen??p.dayGen??p.todayGen??p.dayOutPower??p.powerGen);return{v,i:c,p:w,day,tot:peUnitNum(p.totalPowerGen??p.totalGen)};});
+  if(!d.pv.length){const n=num(raw.pvNum)||Number(S.pe&&S.pe.panels)||2;d.pv=[...Array(n)].map(()=>({v:null,i:null,p:0,day:null}));}
   const ed=peUnitNum(raw.dayOutPower??raw.dayPowerGen??raw.todayGen??raw.dayGen);if(ed!=null)d.eday=ed;
   const et=peUnitNum(raw.totalOutPower??raw.totalPowerGen??raw.totalGen);if(et!=null)d.etot=et;
   const acp=num(raw.outPower??raw.acPower??raw.activePower??raw.outputPower??raw.realPower);const dcp=num(raw.pvTotalPower)??d.pv.reduce((a,p)=>a+(p.p||0),0);
@@ -2246,6 +2266,7 @@ async function pePoll(){
       DEVINFO[id]={fields,t:Date.now(),dt:t,src:'pe',raw};const dec=peDecodeRaw(raw);if(dec.eday==null)dec.eday=peToday();
       ST.invs.push({dev,fields,dec,pe:true});}
     catch(e){log('Proergy '+d.sn+': '+e.message);const c=DEVINFO[id];if(c)ST.invs.push({dev,fields:c.fields,dec:c.raw?peDecodeRaw(c.raw):peDecode(c.fields),pe:true,stale:true});}}
+  if(!ST.invs.some(x=>x.pe))peDevs().forEach(d=>{const n=Number(S.pe.panels)||2;ST.invs.push({dev:{id:'pe:'+d.sn,sn:d.sn,src:'pe',name:d.name},fields:[],pe:true,stale:true,dec:{pac:0,eday:null,etot:null,pv:[...Array(n)].map(()=>({v:null,i:null,p:0,day:null})),prot:{},rated:1000}});});
   saveDev();
   if(!ST.peAlmAt||Date.now()-ST.peAlmAt>15*60000){ST.peAlmAt=Date.now();peAlarms().then(()=>{mergePeAlarms();renderV3();}).catch(e=>log('Proergy alarms: '+e.message));}
   if(!ST.peCurveAt||Date.now()-ST.peCurveAt>15*60000){ST.peCurveAt=Date.now();peDayCurve(todayStr()).catch(()=>{});}
