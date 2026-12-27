@@ -17,8 +17,8 @@ android {
         applicationId = "com.tsun.solardash"
         minSdk = 26
         targetSdk = 34
-        versionCode = 31
-        versionName = "4.3"
+        versionCode = 32
+        versionName = "4.4"
     }
     signingConfigs {
         if (ksFile != null && ksPass.isNotEmpty()) {
