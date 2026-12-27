@@ -297,6 +297,13 @@ body.so .bnav,body.so .ptr,body.so .tabhead{display:none!important}
 <div class="card" id="srcCard" hidden>
   <h2>Production by system <span class="hint" id="srcNote"></span></h2>
   <div id="srcBody"></div>
+  <details class="set" style="margin-top:8px"><summary class="lab">Forecast settings ▾</summary>
+    <div class="row2" style="margin-top:8px"><label class="lf"><span>Panel tilt (°)</span><input class="fld" type="number" id="fcTilt" inputmode="numeric"></label>
+      <label class="lf"><span>Panels face</span><select class="fld" id="fcAz"><option value="0">South</option><option value="-45">South-east</option><option value="45">South-west</option><option value="-90">East</option><option value="90">West</option><option value="180">North</option></select></label></div>
+    <div class="row2"><label class="lf"><span>Performance</span><select class="fld" id="fcMode"><option value="auto">Learn from real output</option><option value="man">Fixed value</option></select></label>
+      <label class="lf"><span>Fixed value (0.60–0.95)</span><input class="fld" type="number" id="fcPr" step="0.01" inputmode="decimal"></label></div>
+    <p class="note">Expected = sunlight on the tilted panels (Open-Meteo) × panel watts × performance, cut at 1000 W per inverter. Performance covers losses from heat, dust, wiring and the inverter. "Learn" compares the last 30 days of real output with the sunlight, separately for TSUN and Proergy.</p>
+  </details>
 </div>
 
 <div class="card" id="ksebCard">
@@ -477,7 +484,7 @@ body.so .bnav,body.so .ptr,body.so .tabhead{display:none!important}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='5.0';
+const APP_VER='5.1';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -776,15 +783,23 @@ function isNight(t){const s=sunTimes(ymd(new Date(t)));return t<s.rise-20*60000|
 function gtiSeries(date){const w=ST.weather;if(!w||!w.hourly)return[];const b=parseYmd(date).getTime(),e=b+86400000;const out=[];w.hourly.time.forEach((t,i)=>{const ms=t*1000-1800000;if(ms>=b-3600000&&ms<=e+3600000)out.push([ms,w.hourly.global_tilted_irradiance[i]||0,w.hourly.temperature_2m[i]]);});return out;}
 /* which panels were producing on a date: TSUN always, Proergy from the day it started */
 function peStart(){if(typeof peOn!=='function'||!peOn())return null;const ks=Object.keys(typeof PEDAY!=='undefined'?PEDAY:{}).filter(k=>PEDAY[k]>0.05).sort();return ks[0]||S.pe.since||null;}
-function kwpParts(date){const t=tsunKwp();const ps=peStart();const p=ps&&date>=ps?peKwp():0;return{t,p,all:t+p};}
+function kwpParts(date){const t=tsunKwp();if(typeof peOn!=='function'||!peOn())return{t,p:0,all:t};const ps=peStart();const pd=typeof PEDAY!=='undefined'?PEDAY[date]:null;
+    const p=(date>=todayStr()||pd>0.05||(ps&&date>=ps))?peKwp():0;return{t,p,all:t+p};} /* Proergy counts from its first day; today and future always count all 8 panels */
 /* expected power: each system on its own, clipped at its own inverters (TSUN 3 x 1000 W, Proergy 1 x 1000 W) */
-function expectedPts(date){const pr=prValue();const k=kwpParts(date);const capT=1000*S.devIds.length||1e9,capP=1000*Math.max(1,(typeof peDevs==='function'?peDevs().length:1));
-  return gtiSeries(date).map(([t,g,tc])=>{const cell=tc+g/800*25;const tf=1-0.0035*Math.max(0,cell-25);const f=g/1000*1000*pr*tf;return[t,Math.min(capT,f*k.t)+(k.p?Math.min(capP,f*k.p):0)];});}
+function expectedPts(date){const prT=prValue('t'),prP=prValue('p');const k=kwpParts(date);const capT=1000*S.devIds.length||1e9,capP=1000*Math.max(1,(typeof peDevs==='function'?peDevs().length:1));
+  return gtiSeries(date).map(([t,g,tc])=>{const cell=tc+g/800*25;const tf=1-0.0035*Math.max(0,cell-25);const f=g*tf;return[t,Math.min(capT,f*prT*k.t)+(k.p?Math.min(capP,f*prP*k.p):0)];});}
 function dayIrr(date){const s=gtiSeries(date).filter(p=>ymd(new Date(p[0]+1800000))===date||ymd(new Date(p[0]))===date);if(!s.length)return null;return s.reduce((a,p)=>a+p[1],0)/1000;} // kWh/m2
 function dayKwh(date){const d=DAILY[date];return d?d.kwh:null;}
-function prOf(date){const k=dayKwh(date),h=dayIrr(date);const kw=kwpParts(date).all;return k!=null&&h&&h>0.3&&kw>0?k/(h*kw):null;}
-function prValue(){const vals=[];for(let i=1;i<=30;i++){const d=addDays(todayStr(),-i);const p=prOf(d);if(p!=null&&p>0.3&&p<1.1)vals.push(p);}if(vals.length>=3){vals.sort((a,b)=>a-b);return Math.min(0.95,Math.max(0.6,vals[Math.floor(vals.length/2)]));}return Number(S.pr)||0.8;} /* learned from the last 30 days, kept to a realistic 0.60–0.95 */
-function forecastKwh(date){const pts=expectedPts(date);if(!pts.length)return null;return pts.reduce((a,p)=>a+p[1],0)/1000;}
+function prOf(date,sys){const e=DAILY[date];const h=dayIrr(date);if(!e||e.kwh==null||!h||h<=0.3)return null;
+    if(sys==='p'){const v=typeof PEDAY!=='undefined'?PEDAY[date]:null;const k=peKwp();return v!=null&&v>0.05&&k>0?v/(h*k):null;}
+    if(sys==='t'){const v=e.pe!=null?e.kwh-e.pe:(e.src==='pe'?null:e.kwh);const k=tsunKwp();return v!=null&&v>0.05&&k>0?v/(h*k):null;}
+    const kw=kwpParts(date).all;return kw>0?e.kwh/(h*kw):null;}
+  function prLearn(sys){const vals=[];for(let i=1;i<=30;i++){const p=prOf(addDays(todayStr(),-i),sys);if(p!=null&&p>0.3&&p<1.1)vals.push(p);}if(vals.length<3)return null;vals.sort((a,b)=>a-b);return{v:Math.min(0.95,Math.max(0.6,vals[Math.floor(vals.length/2)])),n:vals.length};}
+  function prValue(sys){if(S.prManual&&Number(S.pr)>0)return Number(S.pr);const a=prLearn(sys||'t');if(a)return a.v;if(sys==='p'){const b=prLearn('t');if(b)return b.v;}return Number(S.pr)||0.8;} /* learned per system from the last 30 days (TSUN energy ÷ TSUN kWp, Proergy energy ÷ Proergy kWp), kept to 0.60–0.95 */
+  function forecastParts(date){const k=kwpParts(date);const prT=prValue('t'),prP=prValue('p');const capT=1000*S.devIds.length||1e9,capP=1000*Math.max(1,(typeof peDevs==='function'?peDevs().length:1));let t=0,p=0;
+    const g=gtiSeries(date);const b=parseYmd(date).getTime();g.forEach(([ms,gi,tc])=>{if(ms<b||ms>=b+86400000)return;const cell=tc+gi/800*25;const tf=1-0.0035*Math.max(0,cell-25);const f=gi*tf;t+=Math.min(capT,f*prT*k.t);if(k.p)p+=Math.min(capP,f*prP*k.p);});
+    return{t:t/1000,p:p/1000,prT,prP,k};}
+  function forecastKwh(date){const pts=expectedPts(date);if(!pts.length)return null;return pts.reduce((a,p)=>a+p[1],0)/1000;}
 
 /* ================= status ================= */
 function statusInfo(){
@@ -912,7 +927,7 @@ function renderHero(rec,pts,r){
     <circle cx="84" cy="84" r="${R}" fill="none" stroke="var(--grid)" stroke-width="13"/>
     <circle cx="84" cy="84" r="${R}" fill="none" stroke="url(#rg)" stroke-width="13" stroke-linecap="round" stroke-dasharray="${Cc*frac} ${Cc}" filter="url(#gl)" opacity="${frac>0.005?.55:0}"/>
     <circle cx="84" cy="84" r="${R}" fill="none" stroke="url(#rg)" stroke-width="13" stroke-linecap="round" stroke-dasharray="${Cc*frac} ${Cc}" opacity="${frac>0.005?1:0}" style="transition:stroke-dasharray .8s"/></svg>
-    <div class="mid"><div class="sm">${PLAY!=null?hm(r.t):isToday?'Power at '+(r.t?hm(r.t):'--'):'Last reading '+(r.t?hm(r.t):'')}</div><div class="big">${p!=null?(p>=1000?fmt(p/1000,2):fmt(p,0)):'--'}</div><div class="sm">${p!=null&&p>=1000?'kW':'W'} · ${Math.round(frac*100)}% of ${fW(rated)}</div></div>
+    <div class="mid"><div class="sm">${PLAY!=null?hm(r.t):isToday?'Power at '+(r.t?hm(r.t):'--'):'Last reading '+(r.t?hm(r.t):'')}</div><div class="big">${p!=null?(p>=1000?fmt(p/1000,2):fmt(p,0)):'--'}</div><div class="sm">${p!=null&&p>=1000?'kW':'W'} · ${Math.round(frac*100)}% of ${fW(rated)} max</div></div>
     <svg class="sun ${producing?'spin':''}" viewBox="0 0 46 46"><g class="rays" stroke="${producing?'#ffc233':'#6b6f99'}" stroke-width="3" stroke-linecap="round">${[...Array(8)].map((_,i)=>{const a=i*Math.PI/4;return`<line x1="${23+Math.cos(a)*14}" y1="${23+Math.sin(a)*14}" x2="${23+Math.cos(a)*20}" y2="${23+Math.sin(a)*20}"/>`;}).join('')}</g><circle cx="23" cy="23" r="9" fill="${producing?'#ffc233':'#6b6f99'}"/></svg>`;
   const kwh=PLAY!=null?r.e:ds.kwh;const fc=forecastKwh(rec.date);
   const pct=fc>0.2&&kwh!=null?Math.min(100,kwh/fc*100):null;
@@ -2110,7 +2125,7 @@ function renderSrc(){const c=$('srcCard');if(!c)return;if(!peOn()){c.hidden=true
   const sh=v=>tot>0&&v!=null?v/tot*100:0;
   $('srcNote').textContent=isToday?'today':parseYmd(date).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
   const fcK=forecastKwh(date);const kp=kwpParts(date);
-  $('srcBody').innerHTML=`<div class="hint" style="margin:-2px 0 8px">📍 ${esc(plantLine())}${fcK!=null?`<br>🔮 Expected ${isToday?'today':'this day'}: <b>${fmt(fcK,1)} kWh</b> from ${fmt(kp.all,2)} kWp${kp.p?'':' (Proergy not yet installed that day)'} × weather × performance ${fmt(prValue(),2)}`:''}</div><div class="srcTot"><div><small>Total ${isToday?'today':'this day'}</small><b>${fmt(tot,2)}<i>kWh</i></b></div>${isToday?`<div><small>Power now</small><b>${fW((tw||0)+(pw||0))}</b></div>`:''}<div><small>Plant size</small><b>${fmt(kT+kP,2)}<i>kWp</i></b></div></div>
+  $('srcBody').innerHTML=`<div class="hint" style="margin:-2px 0 8px">📍 ${esc(plantLine())}${fcK!=null?`<br>🔮 Expected ${isToday?'today':'this day'}: <b>${fmt(fcK,1)} kWh</b> from ${fmt(kp.all,2)} kWp${kp.p?'':' (Proergy not yet installed that day)'}${(()=>{const f=forecastParts(date);return`<br>&nbsp;&nbsp;&nbsp;TSUN ${fmt(f.k.t,2)} kWp × perf ${fmt(f.prT,2)} → ${fmt(f.t,1)} kWh`+(f.k.p?` · Proergy ${fmt(f.k.p,2)} kWp × perf ${fmt(f.prP,2)} → ${fmt(f.p,1)} kWh`:'')+(S.prManual?' (your setting)':' (learned from last 30 days)');})()}`:''}</div><div class="srcTot"><div><small>Total ${isToday?'today':'this day'}</small><b>${fmt(tot,2)}<i>kWh</i></b></div>${isToday?`<div><small>Power now</small><b>${fW((tw||0)+(pw||0))}</b></div>`:''}<div><small>Plant size</small><b>${fmt(kT+kP,2)}<i>kWp</i></b></div></div>
    <div class="srcBar">${sys.map(x=>`<i class="${x.tag}" style="width:${sh(x.k)}%"></i>`).join('')}</div>
    <div class="srcRows">${sys.map(x=>`<div class="srcRow"><span class="tag ${x.tag}">${x.n}</span><span class="sub">${x.inv}${x.kwp?' · '+fmt(x.kwp,2)+' kWp':''}</span>
      <b>${x.k!=null?fmt(x.k,2)+' kWh':'--'}</b><span class="pct">${x.k!=null&&tot>0?fmt(sh(x.k),0)+'%':''}</span>
@@ -2570,6 +2585,16 @@ renderFlow=function(r,rec){
   $('flow').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>${pLegend().replace(/<div class="hint"[\s\S]*$/,'')}${pvs.some(p=>p.est)?'<div class="hint">* Proergy panel split from its inverter total</div>':''}`;
   $('flowStamp').textContent=dayMode?'day totals':r.t?'data '+stampOf(r.t):'';
 };
+
+/* forecast settings */
+(function(){const t=$('fcTilt'),a=$('fcAz'),m=$('fcMode'),r=$('fcPr');if(!t)return;
+  const fill=()=>{t.value=S.tilt;a.value=String(S.az||0);m.value=S.prManual?'man':'auto';r.value=S.pr||0.8;r.disabled=!S.prManual;};fill();
+  const wx=()=>{saveS();try{localStorage.removeItem('ts_wx');}catch(e){}loadWeather();toast('Forecast updated for the new panel direction');};
+  t.onchange=()=>{const v=Math.max(0,Math.min(60,Number(t.value)||0));S.tilt=v;wx();};
+  a.onchange=()=>{S.az=Number(a.value)||0;wx();};
+  m.onchange=()=>{S.prManual=m.value==='man';r.disabled=!S.prManual;saveS();renderAll();};
+  r.onchange=()=>{S.pr=Math.max(0.6,Math.min(0.95,Number(r.value)||0.8));r.value=S.pr;saveS();renderAll();};
+})();
 </script>
 </body>
 </html>
