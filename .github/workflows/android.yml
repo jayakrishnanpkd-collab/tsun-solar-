@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,3 +34,11 @@ jobs:
         with:
           name: SolarMonitor-apk
           path: app/build/outputs/apk/release/SolarMonitor-*.apk
+      - name: Publish as the latest release (one fixed download page)
+        run: |
+          APK=$(ls app/build/outputs/apk/release/SolarMonitor-*.apk | head -1)
+          VER=$(basename "$APK" .apk | sed 's/SolarMonitor-//')
+          gh release delete "v$VER" -y --cleanup-tag 2>/dev/null || true
+          gh release create "v$VER" "$APK" --title "Solar Monitor $VER" --notes "Install SolarMonitor-$VER.apk on the phone. It updates the installed app and keeps settings." --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
