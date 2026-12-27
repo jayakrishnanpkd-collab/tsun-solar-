@@ -433,7 +433,7 @@ html,body{overflow-x:hidden}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='4.4';
+const APP_VER='4.5';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -730,11 +730,16 @@ function sunTimes(date){const w=ST.weather;if(w&&w.daily){const base=parseYmd(da
 function isNight(t){const s=sunTimes(ymd(new Date(t)));return t<s.rise-20*60000||t>s.set+30*60000;}
 /* hourly GTI is the mean of the previous hour; place it at the middle of that hour */
 function gtiSeries(date){const w=ST.weather;if(!w||!w.hourly)return[];const b=parseYmd(date).getTime(),e=b+86400000;const out=[];w.hourly.time.forEach((t,i)=>{const ms=t*1000-1800000;if(ms>=b-3600000&&ms<=e+3600000)out.push([ms,w.hourly.global_tilted_irradiance[i]||0,w.hourly.temperature_2m[i]]);});return out;}
-function expectedPts(date){const pr=prValue();const cap=ratedW()||1e9;return gtiSeries(date).map(([t,g,tc])=>{const cell=tc+g/800*25;const tf=1-0.0035*Math.max(0,cell-25);return[t,Math.min(cap,g/1000*kWp()*1000*pr*tf)];});}
+/* which panels were producing on a date: TSUN always, Proergy from the day it started */
+function peStart(){if(typeof peOn!=='function'||!peOn())return null;const ks=Object.keys(typeof PEDAY!=='undefined'?PEDAY:{}).filter(k=>PEDAY[k]>0.05).sort();return ks[0]||S.pe.since||null;}
+function kwpParts(date){const t=tsunKwp();const ps=peStart();const p=ps&&date>=ps?peKwp():0;return{t,p,all:t+p};}
+/* expected power: each system on its own, clipped at its own inverters (TSUN 3 x 1000 W, Proergy 1 x 1000 W) */
+function expectedPts(date){const pr=prValue();const k=kwpParts(date);const capT=1000*S.devIds.length||1e9,capP=1000*Math.max(1,(typeof peDevs==='function'?peDevs().length:1));
+  return gtiSeries(date).map(([t,g,tc])=>{const cell=tc+g/800*25;const tf=1-0.0035*Math.max(0,cell-25);const f=g/1000*1000*pr*tf;return[t,Math.min(capT,f*k.t)+(k.p?Math.min(capP,f*k.p):0)];});}
 function dayIrr(date){const s=gtiSeries(date).filter(p=>ymd(new Date(p[0]+1800000))===date||ymd(new Date(p[0]))===date);if(!s.length)return null;return s.reduce((a,p)=>a+p[1],0)/1000;} // kWh/m2
 function dayKwh(date){const d=DAILY[date];return d?d.kwh:null;}
-function prOf(date){const k=dayKwh(date),h=dayIrr(date);return k!=null&&h&&h>0.3?k/(h*kWp()):null;}
-function prValue(){const vals=[];for(let i=1;i<=30;i++){const d=addDays(todayStr(),-i);const p=prOf(d);if(p!=null&&p>0.3&&p<1.1)vals.push(p);}if(vals.length>=3){vals.sort((a,b)=>a-b);return vals[Math.floor(vals.length/2)];}return Number(S.pr)||0.8;}
+function prOf(date){const k=dayKwh(date),h=dayIrr(date);const kw=kwpParts(date).all;return k!=null&&h&&h>0.3&&kw>0?k/(h*kw):null;}
+function prValue(){const vals=[];for(let i=1;i<=30;i++){const d=addDays(todayStr(),-i);const p=prOf(d);if(p!=null&&p>0.3&&p<1.1)vals.push(p);}if(vals.length>=3){vals.sort((a,b)=>a-b);return Math.min(0.95,Math.max(0.6,vals[Math.floor(vals.length/2)]));}return Number(S.pr)||0.8;} /* learned from the last 30 days, kept to a realistic 0.60–0.95 */
 function forecastKwh(date){const pts=expectedPts(date);if(!pts.length)return null;return pts.reduce((a,p)=>a+p[1],0)/1000;}
 
 /* ================= status ================= */
@@ -2052,7 +2057,8 @@ function renderSrc(){const c=$('srcCard');if(!c)return;if(!peOn()){c.hidden=true
              {n:'Proergy',tag:'t2',inv:'Inverter '+(S.devIds.length+1)+(peDevs().length>1?'–'+(S.devIds.length+peDevs().length):''),k:pk,w:pw,kwp:kP,life:sum(P,'etot')}];
   const sh=v=>tot>0&&v!=null?v/tot*100:0;
   $('srcNote').textContent=isToday?'today':parseYmd(date).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
-  $('srcBody').innerHTML=`<div class="hint" style="margin:-2px 0 8px">📍 ${esc(plantLine())}</div><div class="srcTot"><div><small>Total ${isToday?'today':'this day'}</small><b>${fmt(tot,2)}<i>kWh</i></b></div>${isToday?`<div><small>Power now</small><b>${fW((tw||0)+(pw||0))}</b></div>`:''}<div><small>Plant size</small><b>${fmt(kT+kP,2)}<i>kWp</i></b></div></div>
+  const fcK=forecastKwh(date);const kp=kwpParts(date);
+  $('srcBody').innerHTML=`<div class="hint" style="margin:-2px 0 8px">📍 ${esc(plantLine())}${fcK!=null?`<br>🔮 Expected ${isToday?'today':'this day'}: <b>${fmt(fcK,1)} kWh</b> from ${fmt(kp.all,2)} kWp${kp.p?'':' (Proergy not yet installed that day)'} × weather × performance ${fmt(prValue(),2)}`:''}</div><div class="srcTot"><div><small>Total ${isToday?'today':'this day'}</small><b>${fmt(tot,2)}<i>kWh</i></b></div>${isToday?`<div><small>Power now</small><b>${fW((tw||0)+(pw||0))}</b></div>`:''}<div><small>Plant size</small><b>${fmt(kT+kP,2)}<i>kWp</i></b></div></div>
    <div class="srcBar">${sys.map(x=>`<i class="${x.tag}" style="width:${sh(x.k)}%"></i>`).join('')}</div>
    <div class="srcRows">${sys.map(x=>`<div class="srcRow"><span class="tag ${x.tag}">${x.n}</span><span class="sub">${x.inv}${x.kwp?' · '+fmt(x.kwp,2)+' kWp':''}</span>
      <b>${x.k!=null?fmt(x.k,2)+' kWh':'--'}</b><span class="pct">${x.k!=null&&tot>0?fmt(sh(x.k),0)+'%':''}</span>
