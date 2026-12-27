@@ -37,7 +37,10 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (this::web.isInitialized && web.canGoBack()) web.goBack() else super.onBackPressed()
+        if (!this::web.isInitialized) { super.onBackPressed(); return }
+        web.evaluateJavascript("(window.appBack&&window.appBack())?'1':'0'") { r ->
+            if (r == null || !r.contains("1")) { if (web.canGoBack()) web.goBack() else finish() }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")

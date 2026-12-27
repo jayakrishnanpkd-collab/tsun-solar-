@@ -199,21 +199,65 @@ html,body{overflow-x:hidden}
   .card h2{font-size:17px}
 }
 @media (max-width:340px){.hero .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.srcTot{grid-template-columns:1fr 1fr}}
+
+/* ===== v5 app shell ===== */
+.top{padding:6px 4px 8px 14px}
+.toprow{gap:2px}.toprow .ttl{flex:1;min-width:0}
+.toprow h1{font-size:23px}
+.toprow .sub{display:flex;align-items:center;gap:8px;min-width:0;margin-top:2px}.toprow .sub .stamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:44px;height:44px;flex:0 0 44px;border-radius:50%;border:0;background:transparent;color:var(--ink-2);display:grid;place-items:center;padding:0;min-height:0;box-shadow:none}
+.ib svg{width:23px;height:23px}.ib:active{background:rgba(255,255,255,.1)}
+.ib.spin svg{animation:rot 1s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}
+body{padding-bottom:92px}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:35;background:rgba(20,24,51,.97);backdrop-filter:blur(10px);display:flex;padding:6px 2px 10px;border-top:1px solid var(--line)}
+:root[data-theme="light"] .bnav{background:rgba(255,255,255,.97)}
+.bnav button{flex:1;min-width:0;background:none;border:0;box-shadow:none;color:var(--ink-3);display:flex;flex-direction:column;align-items:center;gap:4px;font:600 12px var(--f-body);min-height:58px;padding:2px 0;position:relative}
+.bnav .pl{width:56px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .25s,width .25s}
+.bnav svg{width:22px;height:22px}
+.bnav button.on{color:var(--ink)}.bnav button.on .pl{background:linear-gradient(135deg,rgba(255,194,51,.28),rgba(255,106,61,.22))}.bnav button.on svg{color:#ffc233}
+.bnav .bd{position:absolute;top:0;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;background:var(--bad);color:#fff;font:700 10.5px/17px var(--f-body);padding:0 4px;text-align:center}
+.wrap>[data-tab]:not(.tabOn){display:none!important}
+.wrap>.tabOn{animation:tabIn .22s ease-out}@keyframes tabIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+body:not([data-tab="home"]):not([data-tab="panels"]) .datebar{display:none}
+.tabhead{font-family:var(--f-disp);font-size:24px;font-weight:700;margin:4px 4px -4px}
+body.so .bnav,body.so .ptr,body.so .tabhead{display:none!important}
+.ptr{position:fixed;top:70px;left:50%;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--card2);color:#ffc233;display:grid;place-items:center;z-index:31;box-shadow:0 4px 14px rgba(0,0,0,.4);transform:translateY(-90px);opacity:0;pointer-events:none}
+.ptr svg{width:24px;height:24px}.ptr.go svg{animation:rot .8s linear infinite}
+/* inverter groups on the Panels tab */
+#pvCards.pvs{display:block}
+.toprow .sub .pill{white-space:nowrap;flex:0 0 auto}.toprow .sub .stamp{flex:1;min-width:0}
+@media (max-width:380px){.toprow .sub .stamp{display:none}}
+.ivg{border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px;background:rgba(255,255,255,.025)}
+.ivh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ivh .nm{font-family:var(--f-disp);font-size:18px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ivh .vw{font-family:var(--f-mono);font-size:15px;font-weight:600}.ivh .tag{font-size:11px}
+.ivp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pt{border-radius:14px;padding:10px;color:#fff;position:relative;overflow:hidden;min-height:132px}
+.pt .cells{position:absolute;right:-6px;top:8px;width:58px;height:72px;opacity:.22}
+.pt .t{font:700 13px var(--f-disp);letter-spacing:.04em}
+.pt .w{font:600 22px var(--f-mono);margin-top:2px;position:relative}
+.pt .va{font-size:12px;opacity:.92;position:relative}
+.pt .meter{height:6px;border-radius:3px;background:rgba(0,0,0,.25);margin:7px 0 5px;overflow:hidden}.pt .meter i{display:block;height:100%;background:#fff;border-radius:3px}
+.pt .kwh{font-size:12px}.pt .kwh b{font-family:var(--f-mono)}
+.cmp{margin-top:6px}.cmp .r{display:grid;grid-template-columns:88px 1fr 58px;align-items:center;gap:8px;font-size:12.5px;margin:5px 0}
+.cmp .r span{color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmp .r b{font-family:var(--f-mono);font-weight:500;text-align:right}
+.cmp .bar2{height:12px;border-radius:6px;background:var(--grid);overflow:hidden}.cmp .bar2 i{display:block;height:100%;border-radius:6px}
 </style>
 </head>
 <body>
 <div class="wrap">
+<nav class="bnav" id="bnav"><button data-t="home" aria-label="Home"><span class="pl"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></span><span>Home</span><b class="bd" id="bd_home" hidden></b></button><button data-t="panels" aria-label="Panels"><span class="pl"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.5 4h15l2.5 12H2zM8.6 4 7.8 16M15.4 4l.8 12M3.2 8h17.6M2.6 12h18.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M11 16h2v3h3v2H8v-2h3z"/></svg></span><span>Panels</span><b class="bd" id="bd_panels" hidden></b></button><button data-t="history" aria-label="History"><span class="pl"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 20h3V10H5zm5.5 0h3V4h-3zM16 20h3v-7h-3z"/></svg></span><span>History</span><b class="bd" id="bd_history" hidden></b></button><button data-t="grid" aria-label="Grid"><span class="pl"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 7 22h2l1-4h4l1 4h2L12 2zm-1.5 14L12 9.5l1.5 6.5zM6 6h12v2H6zm-1 5h14v2H5z"/></svg></span><span>Grid</span><b class="bd" id="bd_grid" hidden></b></button><button data-t="alerts" aria-label="Alerts"><span class="pl"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1z"/></svg></span><span>Alerts</span><b class="bd" id="bd_alerts" hidden></b></button></nav>
+<div class="ptr" id="ptr"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></div>
+<div class="tabhead" id="moreHead" data-tab="more">Accounts and settings</div>
 
 <div class="top">
   <div class="toprow">
-    <div style="min-width:0">
+    <div class="ttl">
       <h1 id="plantName">Solar Monitor</h1>
-      <div class="pill"><span class="dot" id="statDot"></span><span id="statTxt">Not signed in</span></div><div class="stamp" id="stampTop" style="margin-top:2px"></div>
+      <div class="sub"><span class="pill"><span class="dot" id="statDot"></span><span id="statTxt">Not signed in</span></span><span class="stamp" id="stampTop"></span></div>
     </div>
-    <div class="bar" style="flex-wrap:nowrap">
-      <button class="btn" id="btnRefresh" aria-label="Refresh">&#8635;</button>
-      <button class="btn primary" id="btnShare">Share</button>
-    </div>
+    <button class="ib" id="btnRefresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button>
+    <button class="ib" id="btnShare" aria-label="Share"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7a3 3 0 0 0 0-1.39l7.05-4.11A3 3 0 1 0 15 5c0 .24.04.47.09.7L8.04 9.81a3 3 0 1 0 0 4.38l7.12 4.16c-.05.21-.08.43-.08.65A2.92 2.92 0 1 0 18 16.08z"/></svg></button>
+    <button class="ib" id="btnMore" aria-label="Accounts and settings"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.92 2h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.71 8.47a.49.49 0 0 0 .12.61l2.03 1.58a7.3 7.3 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
   </div>
   <div class="datebar">
     <button class="btn" id="dPrev" aria-label="Previous day">&#8249;</button>
@@ -433,7 +477,7 @@ html,body{overflow-x:hidden}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='4.6';
+const APP_VER='5.0';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2391,6 +2435,141 @@ function peAddTo(rec){if(!rec||!rec.pe||!rec.pe.length||!rec.samples)return;cons
   await poll();if(!ST.weather||Date.now()-ST.wxAt>3600000)loadWeather();
   if(!S.autoAt||Date.now()-S.autoAt>6*3600000)autoFetch(false);
 })();
+
+/* ===== v5: Android-style tabs, bottom navigation, new panel and flow layouts ===== */
+(function(){
+const ORDER=['home','panels','history','grid','alerts'];
+const BYID={srcCard:'home',ksebCard:'history',goCard:'grid',almCard:'alerts',cDev:'more',cAll:'more',cAcct:'more',cSettings:'more',moreHead:'more'};
+const BYH=[['Power flow','home'],['Panels','panels'],['Grid','grid'],['Production today','home'],['Daily production','history'],['Yield','home'],['Weather','home'],['Health','alerts'],['Alarms','alerts'],['KSEB','history']];
+function tabOf(el){if(el.id==='signCard'||el.id==='fetchBar'||el.classList.contains('top')||el.tagName==='NAV'||el.id==='ptr')return null;
+  if(BYID[el.id])return BYID[el.id];if(el.querySelector(':scope>.hero'))return'home';
+  const h=el.querySelector('h2');const t=h?h.textContent.trim():'';for(const[a,b]of BYH)if(t.startsWith(a))return b;return el.classList.contains('card')?'more':null;}
+const wrap=document.querySelector('.wrap');{const mh=$('moreHead'),tp=wrap.querySelector(':scope>.top');if(mh&&tp)tp.after(mh);}
+function tagAll(){[...wrap.children].forEach(el=>{if(el.dataset.tab)return;const t=tabOf(el);if(t)el.dataset.tab=t;});}
+tagAll();new MutationObserver(()=>{tagAll();show();}).observe(wrap,{childList:true});
+let cur='home';try{cur=localStorage.getItem('tab')||'home';}catch(e){}
+const scr={};
+function show(){[...wrap.children].forEach(el=>{if(el.dataset.tab)el.classList.toggle('tabOn',cur==='all'||el.dataset.tab===cur);});
+  document.body.dataset.tab=cur;document.querySelectorAll('#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===cur));$('btnMore').classList.toggle('on',cur==='more');}
+window.setTab=function(t,keep){if(t===cur&&!keep){window.scrollTo({top:0,behavior:'smooth'});return;}scr[cur]=window.scrollY;cur=t;try{localStorage.setItem('tab',t);}catch(e){}show();
+  window.scrollTo(0,scr[t]||0);if(t==='more'){['cAcct'].forEach(id=>{const d=$(id);if(d&&d.tagName==='DETAILS')d.open=true;});}
+  if(typeof renderAll==='function'&&ST.dayRec&&!document.body.classList.contains('so'))setTimeout(()=>{try{renderAll();}catch(e){}},30);};
+window.curTab=()=>cur;
+document.querySelectorAll('#bnav button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
+$('btnMore').onclick=()=>setTab(cur==='more'?'home':'more');
+show();
+/* Android back button: close sheet, then go to Home, then leave */
+window.appBack=function(){if(document.body.classList.contains('shOpen')){closeSheet();return true;}
+  const op=document.querySelector('.modal.open,.ov.open');if(op){op.classList.remove('open');return true;}
+  if(cur!=='home'){setTab('home');return true;}return false;};
+/* swipe left and right between tabs */
+let sx=0,sy=0,st=0,sOk=false;
+document.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();
+  sOk=e.touches.length===1&&!document.body.classList.contains('shOpen')&&!document.body.classList.contains('so')&&!e.target.closest('input,select,textarea,.chart,#goChart,.seg,.chips,.shTabs,.sheet,svg,.bnav,table,pre,.dv');
+  pY=window.scrollY<=0?sy:null;},{passive:true});
+document.addEventListener('touchend',e=>{const t=e.changedTouches[0];const dx=t.clientX-sx,dy=t.clientY-sy;
+  if(pY!=null){const go=pull>70;resetPtr(go);if(go){$('btnRefresh').click();}pY=null;}
+  if(!sOk||Date.now()-st>700||Math.abs(dx)<80||Math.abs(dy)>Math.abs(dx)*0.5)return;const i=ORDER.indexOf(cur);if(i<0)return;
+  const n=i+(dx<0?1:-1);if(n>=0&&n<ORDER.length)setTab(ORDER[n]);},{passive:true});
+/* pull down to refresh */
+let pY=null,pull=0;const ptr=$('ptr');
+document.addEventListener('touchmove',e=>{if(pY==null||document.body.classList.contains('shOpen')||document.body.classList.contains('so'))return;
+  pull=Math.max(0,Math.min(130,(e.touches[0].clientY-pY)*0.5));if(window.scrollY>0){pull=0;}
+  ptr.style.transform=`translateY(${pull-60}px) rotate(${pull*3}deg)`;ptr.style.opacity=Math.min(1,pull/60);},{passive:true});
+function resetPtr(go){if(go){ptr.classList.add('go');ptr.style.transform='translateY(10px)';setTimeout(()=>{ptr.classList.remove('go');ptr.style.transition='transform .25s,opacity .25s';ptr.style.transform='translateY(-90px)';ptr.style.opacity=0;setTimeout(()=>ptr.style.transition='',300);},1400);}
+  else{ptr.style.transition='transform .2s,opacity .2s';ptr.style.transform='translateY(-90px)';ptr.style.opacity=0;setTimeout(()=>ptr.style.transition='',250);}pull=0;}
+/* refresh icon spins while loading */
+const rb=$('btnRefresh');const fb=$('fetchBar');new MutationObserver(()=>rb.classList.toggle('spin',!fb.hidden)).observe(fb,{attributes:true});
+/* badges on the bottom bar */
+function num(id){const e=$(id);if(!e)return 0;const b=e.querySelector('.badge:not(.ok)');return b?parseInt(b.textContent)||0:0;}
+function badges(){const n=num('almBadge')+num('alBadge');const b=$('bd_alerts');b.hidden=!n;b.textContent=n>9?'9+':n;}
+['almBadge','alBadge'].forEach(id=>{const e=$(id);if(e)new MutationObserver(badges).observe(e,{childList:true,subtree:true,characterData:true});});badges();
+/* share sheet opens on the tab that matches the page */
+$('btnShare').onclick=()=>openShare(cur==='history'?'month':cur==='panels'||cur==='grid'?'more':(ST.shTab||'day'));
+})();
+
+/* ---------- inverter groups (Panels tab) ---------- */
+function invName(k){const d=allDevs()[k];const pe=k>=S.devIds.length;return'Inverter '+(k+1)+(d&&d.name&&!/^\d+$/.test(d.name)?' · '+d.name:'')+(pe?'':'');}
+function groupPanels(pvs){const g=[];pvs.forEach((p,i)=>{const k=p.inv!=null?p.inv:Math.floor(i/2);(g[k]=g[k]||[]).push(Object.assign({_i:i},p));});return g.map((a,k)=>a?{k,pv:a}:null).filter(Boolean);}
+const cellsSvg='<svg class="cells" viewBox="0 0 58 72"><rect x="1" y="1" width="56" height="70" rx="4" fill="none" stroke="#fff" stroke-width="2"/><path d="M19.7 1v70M38.3 1v70M1 15h56M1 29h56M1 43h56M1 57h56" stroke="#fff" stroke-width="1.4"/></svg>';
+renderPanels=function(r,rec){
+  let pvs=r.pv||[];const pastView=rec.date!==todayStr()&&PLAY==null;if(pastView&&rec.devDay&&devDayPanels(rec.devDay).length)pvs=[];
+  if(!pvs.length&&rec.devDay)pvs=withPe(devDayPanels(rec.devDay).map(p=>({day:p.day,inv:p.inv,j:p.j,p:null,v:null,i:null})),rec,null);
+  const isToday=rec.date===todayStr();const life=isToday&&PLAY==null?(ST.cur.pv||[]).map(p=>p.tot):[];
+  if(!pvs.length){$('pvCards').innerHTML='<div class="empty">No panel readings yet.</div>';$('pvIssue').innerHTML='';$('pvNote').textContent='';return;}
+  const band=p=>pBand(Object.assign({},p,pastView?{p:null}:{}),pastView?pvs.map(x=>Object.assign({},x,{p:null})):pvs);
+  const name=(p,i)=>p.inv!=null&&(S.devIds.length>1||peOn())?`INV ${p.inv+1} · PV${(p.j??0)+1}`:`PANEL ${i+1}`;
+  const live=!pastView&&pvs.some(p=>p.p!=null);
+  let h=groupPanels(pvs).map(G=>{const pe=G.k>=S.devIds.length;const w=G.pv.reduce((a,p)=>a+(p.p||0),0);const kw=G.pv.reduce((a,p)=>a+(p.day||0),0);
+    return`<div class="ivg"><div class="ivh"><span class="tag ${pe?'t2':'t1'}">${pe?'Proergy':'TSUN'}</span><span class="nm">${esc(invName(G.k))}</span><span class="vw">${live?fW(w):fmt(kw,2)+' kWh'}</span></div><div class="ivp">`+
+    G.pv.map(p=>{const bd=band(p);const pw=pe?Number(S.pe&&S.pe.panelW)||550:Number(S.panelW)||600;const pct=live&&p.p!=null?Math.max(0,Math.min(100,p.p/pw*100)):null;
+      return`<div class="pt" style="background:linear-gradient(150deg,${bd[3][0]},${bd[3][1]})">${cellsSvg}${(p.p||0)>5&&!pastView?'<div class="shine"></div>':''}
+      <div class="t">${name(p,p._i)}</div><span class="pband">${bd[1]}${p.est?' · est.':''}</span>
+      <div class="w">${live&&p.p!=null?fW(p.p):fmt(p.day,2)+' kWh'}</div>
+      ${pct!=null?`<div class="meter"><i style="width:${pct}%"></i></div><div class="va">${fmt(pct,0)}% of ${pw} W${p.v!=null?' · '+fmt(p.v,1)+' V':''}${p.i!=null?' · '+fmt(p.i,2)+' A':''}</div>`:`<div class="va">${pastView?(p.est?'estimate from Proergy':'day total'):''}</div>`}
+      ${live?`<div class="kwh">${isToday?'Today':'That day'} <b>${fmt(p.day,2)}</b> kWh</div>`:''}${life[p._i]!=null?`<div class="va" style="opacity:.8">Lifetime ${fmt(life[p._i],0)} kWh</div>`:''}</div>`;}).join('')+'</div></div>';}).join('');
+  const mx=Math.max(0.01,...pvs.map(p=>(p.day||0)/pRate(p)));
+  h+=`<div class="lab" style="margin-top:4px">Energy per panel ${isToday?'today':'that day'} <span class="hint">(per 600 W)</span></div><div class="cmp">`+pvs.map((p,i)=>{const bd=band(p);const v=(p.day||0)/pRate(p);
+    return`<div class="r"><span>${name(p,i)}</span><div class="bar2"><i style="width:${Math.max(1,v/mx*100)}%;background:linear-gradient(90deg,${bd[3][0]},${bd[3][1]})"></i></div><b>${fmt(p.day,2)}</b></div>`;}).join('')+'</div>'+pLegend();
+  $('pvCards').innerHTML=h;
+  let issue='';const nm=i=>name(pvs[i],i).replace(/^PANEL/,'Panel');
+  if(pvs.length>=2){const d=pvs.map(p=>(p.day||0)/pRate(p));const mxd=Math.max(...d),mn=Math.min(...d);const gap=mxd>0.3?(mxd-mn)/mxd*100:0;const vs=pvs.map(p=>p.v);
+    const lowV=vs.findIndex(v=>v!=null&&v<5);
+    if(live&&lowV>=0&&vs.some(v=>v>20))issue=`<div class="al bad" style="margin-top:8px"><span class="ic">!</span><span>${nm(lowV)} has no voltage while the others work<small>Check its cable and MC4 connectors.</small></span></div>`;
+    else if(gap>20)issue=`<div class="al warn" style="margin-top:8px"><span class="ic">!</span><span>${nm(d.indexOf(mn))} made ${fmt(gap,0)}% less per watt<small>Look for shade, dust or a loose connector.</small></span></div>`;
+    else if(mxd>0.3)issue=`<div class="al good" style="margin-top:8px"><span class="ic">✓</span><span>All ${pvs.length} panels are working evenly (${fmt(gap,0)}% apart)</span></div>`;}
+  $('pvIssue').innerHTML=issue;$('pvNote').textContent=pvs.reduce((a,p)=>a+(p.day||0),0).toFixed(2)+' kWh';
+};
+
+/* ---------- power flow: panels → inverters → AC bus → home and KSEB ---------- */
+renderFlow=function(r,rec){
+  let pvs=r.pv&&r.pv.length?r.pv:[];
+  if(!pvs.length&&rec.devDay)pvs=withPe(devDayPanels(rec.devDay).map(x=>({p:null,v:null,day:x.day,inv:x.inv,j:x.j})),rec,null);
+  if(!pvs.length)pvs=[...Array((S.pvInputs||2)*Math.max(1,S.devIds.length)+(peOn()?Number(S.pe.panels)||2:0))].map((_,i)=>({p:null,inv:Math.floor(i/2),j:i%2}));
+  const dayMode=pvs.every(p=>p.p==null)&&pvs.some(p=>p.day!=null);
+  const val=p=>dayMode?(p.day||0):(p.p||0);const unit=v=>dayMode?fmt(v,2):(v>=1000?fmt(v/1000,2)+'k':fmt(v,0));
+  const G=groupPanels(pvs);const nI=G.length;const W=360,colW=(W-12)/nI;const pw=Math.min(36,(colW-14)/2),ph=pw*1.3;
+  const maxP=dayMode?Math.max(0.01,...pvs.map(val)):Math.max(250,...pvs.map(val));
+  const pac=dayMode?pvs.reduce((a,p)=>a+val(p),0):(r.pac!=null?r.pac:pvs.reduce((a,p)=>a+val(p),0));
+  const dots=(path,w,mx,col)=>{if(!(w>(dayMode?0.01:3)))return'';const f=Math.min(1,w/mx);const k=Math.max(1,Math.round(1+3*f));const dur=Math.max(0.9,3-2*f);let o='';
+    for(let i=0;i<k;i++)o+=`<circle r="${2.6+1.6*f}" fill="${col}" filter="url(#fg)"><animateMotion dur="${dur.toFixed(2)}s" repeatCount="indefinite" begin="-${(i*dur/k).toFixed(2)}s" path="${path}"/></circle>`;return o;};
+  const yP=26,yIv=yP+ph+44,ivH=46,yHub=yIv+ivH+62,hubR=34,yHome=yHub+hubR+70,H=yHome+52;const cx=W/2;
+  let g=`<defs><filter id="fg" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="1.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="ig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3566"/><stop offset="1" stop-color="#171c3d"/></linearGradient>
+    <radialGradient id="hg"><stop offset="0" stop-color="#ffd54a"/><stop offset=".7" stop-color="#ff8a2a"/><stop offset="1" stop-color="#ff5a3d"/></radialGradient>
+    <linearGradient id="og" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3a6"/><stop offset="1" stop-color="#11a0c8"/></linearGradient>
+    ${pvs.map((p,i)=>{const c=pBand(p,pvs)[3];return`<linearGradient id="pg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>`;}).join('')}</defs>`;
+  const ivW=Math.min(colW-10,84);let busW=0;
+  G.forEach((Gr,c)=>{const x0=6+c*colW;const icx=x0+colW/2;const pe=Gr.k>=S.devIds.length;const iw=Gr.pv.reduce((a,p)=>a+val(p),0);busW=Math.max(busW,iw);
+    Gr.pv.forEach((p,j)=>{const i=pvs.indexOf(pvs.find((q,qi)=>qi===p._i));const m=Gr.pv.length;const px=icx+(j-(m-1)/2)*(pw+6)-pw/2;
+      const path=`M${px+pw/2},${yP+ph+16} C${px+pw/2},${yIv-14} ${icx},${yP+ph+20} ${icx},${yIv}`;
+      g+=`<path d="${path}" stroke="rgba(255,255,255,.09)" stroke-width="3" fill="none"/>`+dots(path,val(p),maxP,pBand(p,pvs)[3][0]);
+      g+=`<g transform="translate(${px},${yP})"><rect width="${pw}" height="${ph}" rx="3" fill="url(#pg${p._i})"/><path d="M${pw/3} 0v${ph}M${pw*2/3} 0v${ph}M0 ${ph/4}h${pw}M0 ${ph/2}h${pw}M0 ${ph*3/4}h${pw}" stroke="rgba(0,0,0,.28)" stroke-width="1"/>
+        ${val(p)>(dayMode?0.01:3)?`<rect y="0" width="8" height="${ph}" fill="rgba(255,255,255,.32)" transform="skewX(-12)"><animate attributeName="x" values="-12;${pw+10}" dur="3s" repeatCount="indefinite"/></rect>`:''}</g>`;
+      g+=`<text x="${px+pw/2}" y="${yP-6}" text-anchor="middle" font-size="8.5" fill="var(--ink-3)">PV${(p.j??j)+1}${p.est?'*':''}</text><text x="${px+pw/2}" y="${yP+ph+11}" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--ink)">${unit(val(p))}</text>`;});
+    g+=`<rect x="${icx-ivW/2}" y="${yIv}" width="${ivW}" height="${ivH}" rx="10" fill="url(#ig)" stroke="${pe?'rgba(123,92,255,.6)':'rgba(255,194,51,.45)'}"/>
+      <text x="${icx}" y="${yIv+15}" text-anchor="middle" font-size="9" fill="#9aa0c8">${pe?'PROERGY':'INV '+(Gr.k+1)}</text>
+      <text x="${icx}" y="${yIv+32}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">${unit(iw)}</text>
+      <circle cx="${icx+ivW/2-8}" cy="${yIv+8}" r="3.2" fill="${iw>(dayMode?0.01:3)?'#2ee59d':'#6b6f99'}"/>`;
+    const path2=`M${icx},${yIv+ivH} C${icx},${yHub-20} ${cx},${yHub-hubR-30} ${cx},${yHub-hubR}`;
+    g+=`<path d="${path2}" stroke="rgba(255,255,255,.09)" stroke-width="4" fill="none"/>`+dots(path2,iw,Math.max(busW,dayMode?maxP*2:500),'#ffc233');});
+  const on=pac>(dayMode?0.01:3);
+  g+=`<circle cx="${cx}" cy="${yHub}" r="${hubR+8}" fill="rgba(255,170,40,.10)">${on&&!dayMode?`<animate attributeName="r" values="${hubR+4};${hubR+12};${hubR+4}" dur="2.4s" repeatCount="indefinite"/>`:''}</circle>
+    <circle cx="${cx}" cy="${yHub}" r="${hubR}" fill="${on?'url(#hg)':'#2a3060'}"/>
+    <text x="${cx}" y="${yHub-6}" text-anchor="middle" font-size="9" fill="${on?'#3a1d00':'#9aa0c8'}" font-weight="700">${dayMode?'DAY TOTAL':'AC OUT'}</text>
+    <text x="${cx}" y="${yHub+11}" text-anchor="middle" font-size="15" font-weight="700" fill="${on?'#1a0f00':'#fff'}">${unit(pac)}</text>
+    <text x="${cx}" y="${yHub+24}" text-anchor="middle" font-size="8.5" fill="${on?'#3a1d00':'#9aa0c8'}">${dayMode?'kWh':pac>=1000?'kW':'W'}</text>`;
+  const p3=`M${cx},${yHub+hubR} L${cx},${yHome-24}`;
+  g+=`<path d="${p3}" stroke="rgba(255,255,255,.09)" stroke-width="5" fill="none"/>`+dots(p3,pac,dayMode?pac:Math.max(1000,ratedW()||1000),'#22d3a6');
+  g+=`<g transform="translate(${cx-22},${yHome-24})"><path d="M22 0 L44 19 H38 V42 H6 V19 H0 Z" fill="url(#og)"/><rect x="17" y="28" width="10" height="14" fill="#0d1020" opacity=".55"/></g>
+     <g transform="translate(${cx+52},${yHome-26}) scale(.7)" stroke="#9aa0c8" stroke-width="3" fill="none" stroke-linecap="round"><path d="M20 0 L6 60 M20 0 L34 60 M8 18 H32 M4 34 H36 M12 8 H28 M9 47 L31 47"/></g>
+     <path d="M${cx+26},${yHome-4} H${cx+50}" stroke="#9aa0c8" stroke-dasharray="3 3"/>
+     <text x="${cx-34}" y="${yHome-6}" text-anchor="end" font-size="10.5" fill="var(--ink)">Home</text>
+     <text x="${cx+84}" y="${yHome-6}" text-anchor="start" font-size="10.5" fill="var(--ink)">KSEB grid</text>
+     <text x="${cx}" y="${yHome+34}" text-anchor="middle" font-size="10.5" fill="var(--ink-3)">${r.v!=null?'Grid '+fmt(r.v,1)+' V':''}${r.f!=null&&typeof r.f==='number'?' · '+fmt(r.f,2)+' Hz':''}${!dayMode&&ratedW()?' · '+fmt(pac/ratedW()*100,0)+'% of '+fW(ratedW()):''}</text>`;
+  $('flow').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>${pLegend().replace(/<div class="hint"[\s\S]*$/,'')}${pvs.some(p=>p.est)?'<div class="hint">* Proergy panel split from its inverter total</div>':''}`;
+  $('flowStamp').textContent=dayMode?'day totals':r.t?'data '+stampOf(r.t):'';
+};
 </script>
 </body>
 </html>
