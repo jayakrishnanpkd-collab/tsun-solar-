@@ -433,7 +433,7 @@ html,body{overflow-x:hidden}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='4.5';
+const APP_VER='4.6';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1138,7 +1138,7 @@ function drawCurve(x,X0,Y0,W,H,rec,pts,upto){
 function drawCard(o){
   const cv=$('cv');const W=1080;const rec=ST.dayRec,pts=ST.dayPts,date=ST.selDate;const ds=dayStats(rec,pts);const r=viewReading(rec,null);const pv=r.pv||[];const fc=forecastKwh(date);
   const iss=issues(rec).filter(x=>x.c==='bad'||x.c==='warn');
-  const secs=[];if(o.hero)secs.push(['hero',330]);if(o.curve)secs.push(['curve',400]);if(o.panels&&pv.length)secs.push(['panels',230]);if(o.grid)secs.push(['grid',170]);if(o.week)secs.push(['week',340]);if(o.issues)secs.push(['issues',90+Math.max(1,iss.length)*56]);
+  const secs=[];if(o.hero)secs.push(['hero',330]);if(o.curve)secs.push(['curve',400]);const pCols=Math.min(4,pv.length||1),pRows=Math.ceil((pv.length||1)/pCols);if(o.panels&&pv.length)secs.push(['panels',70+pRows*190+60]);if(o.grid)secs.push(['grid',170]);if(o.week)secs.push(['week',340]);if(o.issues)secs.push(['issues',90+Math.max(1,iss.length)*56]);
   const H=190+secs.reduce((a,s)=>a+s[1]+26,0)+70;cv.width=W;cv.height=H;const x=cv.getContext('2d');bgFill(x,W,H);
   x.fillStyle=PAL.ink;x.font=F(60,'700','Barlow Condensed');x.fillText(S.stationName||'TSUN Solar',56,96);
   x.fillStyle=PAL.i3;x.font=F(30);x.fillText(parseYmd(date).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),56,144);
@@ -1148,8 +1148,16 @@ function drawCard(o){
       const it=[['Peak',fW(ds.peak)+(ds.peakT?' · '+hm(ds.peakT):'')],['Expected',fc>0.2?fmt(fc,1)+' kWh ('+fmt(ds.kwh/fc*100,0)+'%)':'--'],['Saved',rupee((ds.kwh||0)*blendRate())+' · CO₂ '+fmt((ds.kwh||0)*0.72,1)+' kg']];
       it.forEach((a,i)=>{x.fillStyle=PAL.i3;x.font=F(24);x.fillText(a[0].toUpperCase(),380,y+80+i*88);x.fillStyle=PAL.ink;x.font=F(36,'600','IBM Plex Mono');x.fillText(a[1],380,y+120+i*88);});}
     if(k==='curve'){x.fillStyle=PAL.i3;x.font=F(26);x.fillText('POWER THROUGH THE DAY',70,y+50);drawCurve(x,80,y+80,W-160,h-140,rec,pts,null);}
-    if(k==='panels'){const bw=(W-72-40-(pv.length-1)*20)/pv.length;pv.forEach((p,i)=>{const X0=56+i*(bw+20);const g=x.createLinearGradient(X0,y+20,X0+bw,y+h-20);g.addColorStop(0,PVG[i%4][0]);g.addColorStop(1,PVG[i%4][1]);x.fillStyle=g;rr(x,X0,y+20,bw,h-40,24);x.fill();
-      x.fillStyle='#fff';x.font=F(24,'700','Barlow Condensed');x.fillText('PANEL '+(i+1),X0+24,y+62);x.font=F(52,'600','IBM Plex Mono');x.fillText(fmt(p.day,2),X0+24,y+126);x.font=F(24);x.fillText('kWh today',X0+24,y+160);});}
+    if(k==='panels'){x.fillStyle=PAL.i3;x.font=F(26);x.fillText('PANELS',70,y+50);
+      const gap=18,bw=(W-72-40-(pCols-1)*gap)/pCols,bh=172;
+      pv.forEach((p,i)=>{const col=i%pCols,row=Math.floor(i/pCols);const X0=56+col*(bw+gap),Y0=y+70+row*(bh+gap);const bd=pBand(p,pv);
+        const g=x.createLinearGradient(X0,Y0,X0+bw,Y0+bh);g.addColorStop(0,bd[3][0]);g.addColorStop(1,bd[3][1]);x.fillStyle=g;rr(x,X0,Y0,bw,bh,22);x.fill();
+        const name=p.inv!=null&&(S.devIds.length>1||peOn())?'INV '+(p.inv+1)+' · PV'+((p.j??0)+1):'PANEL '+(i+1);
+        x.fillStyle='#fff';x.font=F(24,'700','Barlow Condensed');x.fillText(name,X0+18,Y0+38);
+        x.fillStyle='rgba(0,0,0,.25)';const bt=bd[1]+(p.est?' · est.':'');x.font=F(20,'700');const tw=x.measureText(bt).width;rr(x,X0+18,Y0+50,tw+20,28,14);x.fill();x.fillStyle='#fff';x.fillText(bt,X0+28,Y0+71);
+        const val=fmt(p.day,2);let fs=52;x.font=F(fs,'600','IBM Plex Mono');while(fs>26&&x.measureText(val).width>bw-36){fs-=2;x.font=F(fs,'600','IBM Plex Mono');}x.fillText(val,X0+18,Y0+128);
+        x.font=F(22);x.fillText('kWh today',X0+18,Y0+158);});
+      const ly=y+70+pRows*(bh+gap)+16;let lx=70;x.font=F(22);PBANDS.forEach(b=>{const g=x.createLinearGradient(lx,ly-16,lx+22,ly+6);g.addColorStop(0,b[3][0]);g.addColorStop(1,b[3][1]);x.fillStyle=g;rr(x,lx,ly-17,22,22,6);x.fill();x.fillStyle=PAL.i3;const t=b[1]+' '+b[2];x.fillText(t,lx+30,ly);lx+=x.measureText(t).width+58;});}
     if(k==='grid'){const vs=rec.samples.map(s=>s.v).filter(v=>v>50);x.fillStyle=PAL.i3;x.font=F(26);x.fillText('GRID VOLTAGE',70,y+56);x.fillStyle=PAL.ink;x.font=F(48,'600','IBM Plex Mono');x.fillText(vs.length?fmt(Math.min(...vs),0)+' – '+fmt(Math.max(...vs),0)+' V':'--',70,y+124);
       const pr=protLimits();const hi=pr.ov1||264;const mx=vs.length?Math.max(...vs):0;x.fillStyle=mx>=hi-4?'#ff5a6e':mx>=vWarn()?'#ffc233':'#2ee59d';x.font=F(30,'600');x.textAlign='right';x.fillText(mx>=hi-4?'Near trip limit':mx>=vWarn()?'High at times':'Normal',W-70,y+100);x.textAlign='left';}
     if(k==='week'){x.fillStyle=PAL.i3;x.font=F(26);x.fillText('LAST 7 DAYS',70,y+50);const days=[...Array(7)].map((_,i)=>addDays(date,i-6));const v=days.map(dayKwh);const mx=niceMax(Math.max(0.1,...v.map(a=>a||0))*1.1);const bw=(W-160)/7;
@@ -1158,7 +1166,7 @@ function drawCard(o){
     if(k==='issues'){x.fillStyle=PAL.i3;x.font=F(26);x.fillText('ALARMS AND ISSUES',70,y+50);const L=iss.length?iss:[{c:'good',t:'No issues found'}];
       L.forEach((it,i)=>{const cy=y+92+i*56;x.fillStyle=it.c==='bad'?'#ff5a6e':it.c==='warn'?'#ffc233':'#2ee59d';x.beginPath();x.arc(86,cy-9,15,0,7);x.fill();x.fillStyle=PAL.ink;x.font=F(28);x.fillText(it.t.slice(0,52),116,cy);});}
     y+=h+26;}
-  x.fillStyle=PAL.i3;x.font=F(24);x.fillText('TSUN microinverter · '+fmt(kWp(),2)+' kWp',56,H-36);
+  x.fillStyle=PAL.i3;x.font=F(24);x.fillText((S.place?S.place+' · ':'')+(peOn()?'TSUN '+fmt(tsunKwp(),2)+' + Proergy '+fmt(peKwp(),2)+' = ':'')+fmt(kWp(),2)+' kWp',56,H-36);
   return cv.toDataURL('image/png');
 }
 /* ---------- animated GIF of the day ---------- */
