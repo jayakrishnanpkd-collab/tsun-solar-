@@ -222,6 +222,16 @@ html,body{overflow-x:hidden}
   .wxd b{font-size:14px}
   .stat .v small{display:block;margin-left:0}
 }
+
+.shm{width:100%;display:block;touch-action:pan-y}.shm text{font-family:var(--f-body)}
+.shsel{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin:0 -2px;scrollbar-width:none}.shsel::-webkit-scrollbar{display:none}
+.shsel button{flex:0 0 auto;border:1px solid var(--line);background:none;color:var(--ink-3);border-radius:999px;padding:5px 11px;font-size:12.5px;white-space:nowrap}
+.shsel button.on{background:var(--card2);color:var(--ink);border-color:#ffc233}
+.shdet{min-height:20px;font-size:13px;color:var(--ink-2);margin:4px 0 8px}.shdet b{font-family:var(--f-mono)}
+.shev{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start;padding:9px 10px;border-radius:12px;background:var(--grid);margin:6px 0;font-size:13px}
+.shev .tm{font-family:var(--f-mono);font-weight:600;white-space:nowrap}.shev small{grid-column:1/-1;color:var(--ink-3);font-size:12px}
+.shev.bad{border-left:4px solid var(--bad)}.shev.warn{border-left:4px solid #ffb020}
+.shsc{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-3);margin:2px 0 6px}.shsc span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;background:var(--c)}
 /* ===== v5 app shell ===== */
 .top{padding:6px 4px 8px 14px}
 .toprow{gap:2px}.toprow .ttl{flex:1;min-width:0}
@@ -355,6 +365,11 @@ body.so .bnav,body.so .ptr,body.so .tabhead{display:none!important}
   <h2>Panels <span class="hint" id="pvNote"></span></h2>
   <div class="pvs" id="pvCards"></div>
   <div id="pvIssue"></div>
+</div>
+
+<div class="card" id="shadeCard">
+  <h2>Panel comparison and shade <span class="hint" id="shNote"></span></h2>
+  <div id="shadeBody"><div class="empty">Comparison appears once the day has panel readings.</div></div>
 </div>
 
 <div class="card">
@@ -507,7 +522,7 @@ body.so .bnav,body.so .ptr,body.so .tabhead{display:none!important}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='5.3';
+const APP_VER='5.4';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2481,7 +2496,7 @@ function peAddTo(rec){if(!rec||!rec.pe||!rec.pe.length||!rec.samples)return;cons
 /* ===== v5: Android-style tabs, bottom navigation, new panel and flow layouts ===== */
 (function(){
 const ORDER=['home','panels','history','grid','alerts'];
-const BYID={srcCard:'home',ksebCard:'history',goCard:'grid',almCard:'alerts',cDev:'more',cAll:'more',cAcct:'more',cSettings:'more',moreHead:'more'};
+const BYID={shadeCard:'panels',srcCard:'home',ksebCard:'history',goCard:'grid',almCard:'alerts',cDev:'more',cAll:'more',cAcct:'more',cSettings:'more',moreHead:'more'};
 const BYH=[['Power flow','home'],['Panels','panels'],['Grid','grid'],['Production today','home'],['Daily production','history'],['Yield','home'],['Weather','home'],['Health','alerts'],['Alarms','alerts'],['KSEB','history']];
 function tabOf(el){if(el.id==='signCard'||el.id==='fetchBar'||el.classList.contains('top')||el.tagName==='NAV'||el.id==='ptr')return null;
   if(BYID[el.id])return BYID[el.id];if(el.querySelector(':scope>.hero'))return'home';
@@ -2676,6 +2691,81 @@ function monthCsv(ym){const [yy,mm]=ym.split('-').map(Number);const nd=new Date(
     rows.push([k,v!=null?v.toFixed(2):'',v!=null&&pe!==''?(v-pe).toFixed(2):(v!=null?v.toFixed(2):''),pe!==''?(+pe).toFixed(2):'',f!=null?f.toFixed(2):'',v!=null?(v*blendRate()).toFixed(0):'']);}
   shareCsv('solar-'+ym+'.csv',rows.map(r=>r.join(',')).join('\n'));}
 {const ms=monthStats;monthStats=function(ym,...a){ms(ym,...a);const b=$('hmPdf');if(b&&!$('hmCsv')){const c=document.createElement('button');c.className='btn sm';c.id='hmCsv';c.textContent='CSV';c.onclick=()=>monthCsv(ym);b.after(c);}};}
+
+/* ---------- panel comparison and shade finder ---------- */
+const SH_BIN=10*60000;
+function shPanels(){const cur=(ST.cur&&ST.cur.pv)||[];return cur.map((p,i)=>{const pe=p.inv!=null&&p.inv>=S.devIds.length;return{i,inv:p.inv!=null?p.inv:Math.floor(i/2),j:p.j!=null?p.j:i%2,pe,est:!!p.est,w:pe?(Number(S.pe&&S.pe.panelW)||550):(Number(S.panelW)||600)};});}
+function shName(m){return`INV ${m.inv+1} · PV${m.j+1}`;}
+function shColor(r){if(r==null)return'rgba(140,146,190,.14)';if(r>=0.95)return'#22c38e';if(r>=0.85)return'#3b82f6';if(r>=0.7)return'#f5a524';if(r>=0.5)return'#f0642a';return'#e5334b';}
+/* per time bin: each panel's output per watt, compared with the middle value of the other panels */
+function shAnalyse(rec,meta){const sm=(rec.samples||[]).filter(x=>x.pv&&x.pv.length);if(sm.length<3)return null;
+  const day0=parseYmd(rec.date).getTime();const bins={};sm.forEach(x=>{const b=Math.floor((x.t-day0)/SH_BIN);(bins[b]=bins[b]||[]).push(x);});
+  const keys=Object.keys(bins).map(Number).sort((a,b)=>a-b);const rows=meta.map(()=>({}));const split={};const mid=v=>v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2;const peer={};
+  keys.forEach(b=>{const xs=bins[b];const nPe=meta.filter(m=>m.pe).length||1;const avg=meta.map((m,k)=>{const v=xs.map(x=>{const q=x.pv[m.i];if(q&&q[2]!=null)return q[2];if(m.pe&&x.peW!=null){split[k]=1;return x.peW/nPe;}return null;}).filter(v=>v!=null);return v.length?v.reduce((a,c)=>a+c,0)/v.length/m.w:null;});
+    const real=meta.map((m,k)=>!m.est&&!split[k]&&avg[k]!=null?avg[k]:null);
+    meta.forEach((m,k)=>{const others=real.filter((v,q)=>q!==k&&v!=null).sort((a,c)=>a-c);if(avg[k]==null||others.length<2)return;const med=mid(others);
+      rows[k][b]={x:avg[k],med,r:med>=0.06?Math.min(1.3,avg[k]/med):null};});
+    const all=real.filter(v=>v!=null).sort((a,c)=>a-c);if(all.length)peer[b]=all[Math.floor(all.length/2)];});
+  let lo=keys.find(b=>Object.values(peer).length&&peer[b]>0.02),hi=[...keys].reverse().find(b=>peer[b]>0.02);if(lo==null){lo=keys[0];hi=keys[keys.length-1];}
+  /* dips: 2+ bins (20 min) below 80% while the others make at least 6% of rating */
+  const ev=[];meta.forEach((m,k)=>{if(m.est||split[k])return;let run=null;const close=()=>{if(run&&run.n>=2)ev.push(run);run=null;};
+    for(let b=lo;b<=hi;b++){const c=rows[k][b];if(c&&c.r!=null&&c.r<0.8){if(!run)run={k,m,a:b,b,n:0,sr:0,lost:0};run.b=b;run.n++;run.sr+=c.r;run.lost+=Math.max(0,c.med-c.x)*m.w*SH_BIN/3600000/1000;}
+      else if(run&&!(c&&c.r==null&&b-run.b<=1))close();}close();});
+  ev.forEach(e=>{e.avg=e.sr/e.n;e.t0=day0+e.a*SH_BIN;e.t1=day0+(e.b+1)*SH_BIN;});
+  meta=meta.map((m,k)=>split[k]?Object.assign({},m,{est:true}):m);return{day0,lo,hi,rows,peer,ev,meta};}
+async function shHistory(date,k,meta){const out=[];for(let d=1;d<=7;d++){const dd=addDays(date,-d);const rec=DAYS[dd]||await IDB.get(dd).catch(()=>null);if(!rec||!rec.samples||!rec.samples.some(x=>x.pv&&x.pv.length))continue;const a=shAnalyse(rec,meta);if(a)out.push([dd,a]);}return out;}
+function shRepeat(e,hist){let n=0;hist.forEach(([dd,a])=>{if(a.ev.some(x=>x.k===e.k&&x.a<=e.b+3&&x.b>=e.a-3))n++;});return n;}
+function shCause(e,rep,nDays){const h=new Date(e.t0).getHours()+new Date(e.t0).getMinutes()/60;const len=(e.t1-e.t0)/60000;
+  if(rep>=2)return`Happens at this time on ${rep} of the last ${nDays} recorded days. A fixed object (tree, wall, water tank, pole or another panel row) likely shades it when the sun is in that direction.`;
+  if(len>=300)return'Low for most of the day. Check for dirt or bird droppings, a damaged cable or connector, or a faulty panel.';
+  if(h<9||h>=15.5)return'Low sun angle: a nearby object or the next row likely shades it in the '+(h<12?'morning':'evening')+'.';
+  if(len<=30)return'Short dip: likely a passing shadow, a bird, or a cloud edge over only part of the roof.';
+  return'Not seen on other recorded days yet: could be a cloud or temporary shade. If it repeats, look for shade at this time.';}
+function shHeat(a,sel,W){const{rows,lo,hi,day0,meta}=a;const nb=hi-lo+1;const lw=78,top=14,rh=meta.length>8?16:20,gap=3;const cw=(W-lw-4)/nb;const H=top+meta.length*(rh+gap)+22;
+  let g='';meta.forEach((m,k)=>{const y=top+k*(rh+gap);g+=`<text x="0" y="${y+rh*0.7}" font-size="10.5" fill="${k===sel?'#ffc233':'var(--ink-2)'}" font-weight="${k===sel?700:500}" data-k="${k}">${shName(m).replace('INV ','I').replace(' · ',' ')}${m.est?'*':''}</text>`;
+    if(k===sel)g+=`<rect x="${lw-2}" y="${y-1.5}" width="${W-lw}" height="${rh+3}" rx="4" fill="none" stroke="#ffc233" stroke-width="1.2"/>`;
+    for(let b=lo;b<=hi;b++){const c=rows[k][b];g+=`<rect x="${(lw+(b-lo)*cw).toFixed(1)}" y="${y}" width="${Math.max(1,cw-0.6).toFixed(1)}" height="${rh}" rx="1.5" fill="${m.est?'rgba(140,146,190,.22)':shColor(c&&c.r)}" data-k="${k}" data-b="${b}"/>`;}});
+  for(let h=Math.ceil((day0+lo*SH_BIN-day0)/3600000);h*3600000<=(hi+1)*SH_BIN;h+=2){const x=lw+(h*3600000/SH_BIN-lo)*cw;if(x>=lw-1&&x<=W)g+=`<text x="${x}" y="${H-6}" font-size="9.5" fill="var(--ink-3)" text-anchor="middle">${pad(h)}</text>`;}
+  return`<svg class="shm" id="shHeat" viewBox="0 0 ${W} ${H}">${g}</svg>`;}
+function shLine(a,k,W){const{rows,lo,hi,day0,meta}=a;const m=meta[k];const H=150,L=30,R=6,T=10,B=20;const nb=hi-lo+1;const X=b=>L+(b-lo+0.5)/nb*(W-L-R);
+  const vals=[];for(let b=lo;b<=hi;b++){const c=rows[k][b];if(c)vals.push(c.x*600,c.med*600);}const mx=Math.max(50,...vals)*1.08;const Y=v=>T+(1-v/mx)*(H-T-B);
+  const seg=(f)=>{let d='',on=false;for(let b=lo;b<=hi;b++){const c=rows[k][b];const v=c?f(c):null;if(v==null){on=false;continue;}d+=(on?'L':'M')+X(b).toFixed(1)+','+Y(v).toFixed(1);on=true;}return d;};
+  let loss='';for(let b=lo;b<=hi;b++){const c=rows[k][b];if(c&&c.r!=null&&c.r<0.9){const w=(W-L-R)/nb;loss+=`<rect x="${(X(b)-w/2).toFixed(1)}" y="${Y(c.med*600).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0,Y(c.x*600)-Y(c.med*600)).toFixed(1)}" fill="rgba(229,51,75,.35)"/>`;}}
+  let g=`<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>`;for(let i=1;i<=3;i++){const v=mx/1.08*i/3;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${L-4}" y="${Y(v)+3}" font-size="9" fill="var(--ink-3)" text-anchor="end">${Math.round(v)}</text>`;}
+  for(let h=Math.ceil(lo*SH_BIN/3600000);h*3600000<=(hi+1)*SH_BIN;h+=2)g+=`<text x="${X(h*3600000/SH_BIN-0.5)}" y="${H-5}" font-size="9.5" fill="var(--ink-3)" text-anchor="middle">${pad(h)}</text>`;
+  g+=loss+`<path d="${seg(c=>c.med*600)}" fill="none" stroke="#8b90b8" stroke-width="2" stroke-dasharray="5 4"/><path d="${seg(c=>c.x*600)}" fill="none" stroke="#ffc233" stroke-width="2.4"/>`;
+  return`<svg class="shm" viewBox="0 0 ${W} ${H}">${g}</svg><div class="shsc"><span style="--c:#ffc233">${esc(shName(m))}</span><span style="--c:#8b90b8">other panels (middle)</span><span style="--c:rgba(229,51,75,.5)">lost output</span><span style="border:0">W per 600 W panel</span></div>`;}
+function shWeek(hist,today,k,W){const list=[[today.date||'',today],...hist];const lo=Math.min(...list.map(x=>x[1].lo)),hi=Math.max(...list.map(x=>x[1].hi));const nb=hi-lo+1;const lw=52,rh=14,gap=3,top=4;const cw=(W-lw-4)/nb;const H=top+list.length*(rh+gap)+18;let g='';
+  list.forEach(([dd,a],r)=>{const y=top+r*(rh+gap);g+=`<text x="0" y="${y+rh*0.78}" font-size="10" fill="var(--ink-2)">${r===0?'Today':parseYmd(dd).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</text>`;
+    for(let b=lo;b<=hi;b++){const c=a.rows[k][b];g+=`<rect x="${(lw+(b-lo)*cw).toFixed(1)}" y="${y}" width="${Math.max(1,cw-0.6).toFixed(1)}" height="${rh}" rx="1.5" fill="${shColor(c&&c.r)}"/>`;}});
+  for(let h=Math.ceil(lo*SH_BIN/3600000);h*3600000<=(hi+1)*SH_BIN;h+=2)g+=`<text x="${lw+(h*3600000/SH_BIN-lo)*cw}" y="${H-4}" font-size="9.5" fill="var(--ink-3)" text-anchor="middle">${pad(h)}</text>`;
+  return`<svg class="shm" viewBox="0 0 ${W} ${H}">${g}</svg>`;}
+let SH_SIG='';
+async function renderShade(rec,force){const body=$('shadeBody');if(!body||!rec)return;const meta=shPanels();const sig=rec.date+'|'+(rec.samples||[]).length+'|'+meta.length+'|'+(S.shSel??'')+'|'+S.theme;if(!force&&sig===SH_SIG)return;SH_SIG=sig;
+  let a=meta.length>=2?shAnalyse(rec,meta):null;if(a){meta.splice(0,meta.length,...a.meta);}
+  if(!a){body.innerHTML=`<div class="empty">${meta.length<2?'Needs at least two panels.':'No panel-by-panel readings for this day. The app records each panel every few minutes while it runs; turn on "Keep running in the background" in Settings to record whole days.'}</div>`;$('shNote').textContent='';return;}
+  let sel=S.shSel;if(sel==null||!meta[sel]||meta[sel].est){const worst=a.ev.slice().sort((x,y)=>y.lost-x.lost)[0];sel=worst?worst.k:meta.findIndex(m=>!m.est);}
+  const W=360;const hist=await shHistory(rec.date,sel,meta);
+  const evs=a.ev.slice().sort((x,y)=>x.t0-y.t0);const lostTot=evs.reduce((s2,e)=>s2+e.lost,0);
+  $('shNote').textContent=evs.length?`${evs.length} dip${evs.length>1?'s':''} · ${fmt(lostTot,2)} kWh lost`:'no dips';
+  let h=`<div class="lab">Every panel through the day</div><div class="hint" style="margin:-2px 0 6px">Colour = each panel\'s output compared with the other panels, in 10-minute steps.</div>`+shHeat(a,sel,W)+
+    `<div class="shsc"><span style="--c:#22c38e">95%+</span><span style="--c:#3b82f6">85–95%</span><span style="--c:#f5a524">70–85%</span><span style="--c:#f0642a">50–70%</span><span style="--c:#e5334b">below 50%</span><span style="--c:rgba(140,146,190,.3)">too dark / no data</span></div>
+    <div class="shdet" id="shDet">Tap a square to see the time and the numbers. Tap a name to pick a panel.</div>`+
+    `<div class="shsel">${meta.map((m,k)=>m.est?'':`<button data-k="${k}" class="${k===sel?'on':''}">${shName(m)}</button>`).join('')}</div>`+
+    `<div class="lab">${esc(shName(meta[sel]))} against the others</div>`+shLine(a,sel,W);
+  if(hist.length)h+=`<div class="lab" style="margin-top:10px">${esc(shName(meta[sel]))} on recorded days</div><div class="hint" style="margin:-2px 0 6px">Shade that comes back at the same time lines up as a red column.</div>`+shWeek(hist,Object.assign({},a,{date:rec.date}),sel,W);
+  h+=`<div class="lab" style="margin-top:10px">Dips found ${rec.date===todayStr()?'today':'this day'}</div>`;
+  if(!evs.length)h+=`<div class="al good"><span class="ic">✓</span><span>No panel dropped below 80% of the others for 20 minutes or more.</span></div>`;
+  else h+=evs.map(e=>{const rp=shRepeat(e,hist);return`<div class="shev ${e.avg<0.6?'bad':'warn'}" data-k="${e.k}"><span class="tm">${hm(e.t0)}–${hm(e.t1)}</span><span><b>${esc(shName(e.m))}</b> at ${fmt(e.avg*100,0)}% of the others · ${Math.round((e.t1-e.t0)/60000)} min · ${fmt(e.lost*1000,0)} Wh lost</span><small>${shCause(e,rp,hist.length)}</small></div>`;}).join('');
+  if(meta.some(m=>m.est))h+=`<p class="note">* Proergy gives one total for its inverter, so its two panels are shown as an even split and left out of the dip search.</p>`;
+  h+=`<p class="note">A dip is 20 minutes or more below 80% of the middle of the other panels, counted only while the others make at least 6% of their rating. Each panel is compared per watt, so 550 W and 600 W panels compare fairly.</p>`;
+  body.innerHTML=h;
+  const pick=k=>{if(meta[k]&&!meta[k].est){S.shSel=k;saveS();renderShade(rec,true);}};
+  body.querySelectorAll('.shsel button,.shev').forEach(b=>b.onclick=()=>pick(+b.dataset.k));
+  body.querySelectorAll('#shHeat text[data-k]').forEach(t=>t.onclick=()=>pick(+t.dataset.k));
+  body.querySelectorAll('#shHeat rect[data-b]').forEach(r=>r.onclick=()=>{const k=+r.dataset.k,b=+r.dataset.b;const c=a.rows[k][b];const m=meta[k];const t0=a.day0+b*SH_BIN;
+    $('shDet').innerHTML=`<b>${hm(t0)}–${hm(t0+SH_BIN)}</b> · ${esc(shName(m))}: `+(c?`<b>${fmt(c.x*m.w,0)} W</b> (${fmt(c.x*100,0)}% of ${m.w} W), others <b>${fmt(c.med*100,0)}%</b>`+(c.r!=null?` → <b>${fmt(c.r*100,0)}%</b> of the others`:' (too dark to compare)'):'no reading');});}
+{const _rp=renderPanels;renderPanels=function(r,rec){_rp(r,rec);try{renderShade(rec);}catch(e){console.log('shade',e);}};}
 </script>
 </body>
 </html>
