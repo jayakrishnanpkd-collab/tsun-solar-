@@ -200,6 +200,12 @@ html,body{overflow-x:hidden}
 }
 @media (max-width:340px){.hero .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.srcTot{grid-template-columns:1fr 1fr}}
 
+
+.monPick{display:flex;align-items:center;gap:6px;margin:2px 0 8px}.monPick select{flex:1;min-height:40px;font-size:15px;font-weight:600;text-align:center}
+.monPick .ib{width:40px;height:40px;flex:0 0 40px;background:var(--grid)}.monPick .ib:disabled{opacity:.3}
+.mkpi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}.mkpi div{background:var(--grid);border-radius:12px;padding:8px 10px}
+.mkpi small{display:block;color:var(--ink-3);font-size:11.5px}.mkpi b{font-family:var(--f-mono);font-size:17px;font-weight:600}.mkpi i{font-style:normal;font-size:11px;color:var(--ink-3);margin-left:3px}
+.mleg{display:flex;gap:12px;font-size:12px;color:var(--ink-3);margin:2px 0 6px}.mleg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
 /* ===== v5 app shell ===== */
 .top{padding:6px 4px 8px 14px}
 .toprow{gap:2px}.toprow .ttl{flex:1;min-width:0}
@@ -362,7 +368,8 @@ body.so .bnav,body.so .ptr,body.so .tabhead{display:none!important}
 
 <div class="card">
   <h2>Daily production
-    <span class="seg" id="histSeg"><button data-k="7" aria-pressed="true">7 d</button><button data-k="30" aria-pressed="false">30 d</button><button data-k="y" aria-pressed="false">12 m</button></span></h2>
+    <span class="seg" id="histSeg"><button data-k="7" aria-pressed="true">7 d</button><button data-k="30" aria-pressed="false">30 d</button><button data-k="m" aria-pressed="false">Month</button><button data-k="y" aria-pressed="false">12 m</button></span></h2>
+  <div class="monPick" id="histMon" hidden><button class="ib" id="hmPrev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button><select class="fld" id="hmSel" aria-label="Month"></select><button class="ib" id="hmNext" aria-label="Next month"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button></div>
   <div class="chart" id="hist"></div>
   <div id="histStats" style="margin-top:6px"></div>
   <div class="bar" style="margin-top:6px"><button class="btn sm" id="histFetch">Fetch missing days</button><span class="hint" id="histNote"></span></div>
@@ -484,7 +491,7 @@ body.so .bnav,body.so .ptr,body.so .tabhead{display:none!important}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='5.1';
+const APP_VER='5.2';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1008,25 +1015,29 @@ function areaChart(el,o){
 }
 /* ---------- daily bars ---------- */
 function renderHist(){
-  const k=S.hist==='30'||S.hist==='y'?S.hist:'7';
+  const k=['30','y','m'].includes(S.hist)?S.hist:'7';const ym=histMonth();$('histMon').hidden=k!=='m';if(k==='m')fillMonths(ym);
   $('histSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
   let labels,vals,keys,exp;const t=todayStr();
   if(k==='y'){const d=parseYmd(t);keys=[...Array(12)].map((_,i)=>{const m=new Date(d.getFullYear(),d.getMonth()-11+i,1);return m.getFullYear()+'-'+pad(m.getMonth()+1);});
     labels=keys.map(m=>'JFMAMJJASOND'[Number(m.slice(5))-1]);vals=keys.map(m=>{if(S.monthTot&&S.monthTot[m]!=null&&m<todayStr().slice(0,7))return S.monthTot[m];let s=0,n=0;Object.entries(DAILY).forEach(([dd,v])=>{if(dd.startsWith(m)&&v.kwh!=null){s+=v.kwh;n++;}});return n?s:null;});}
+  else if(k==='m'){const [yy,mm]=ym.split('-').map(Number);const nd=new Date(yy,mm,0).getDate();keys=[...Array(nd)].map((_,i)=>ym+'-'+pad(i+1));labels=keys.map(x=>String(+x.slice(8)));
+    vals=keys.map(x=>x>t?null:dayKwh(x));exp=keys.map(x=>x>t?null:forecastKwh(x));monthAutoLoad(ym,keys.filter(x=>x<t));}
   else{const n=Number(k);keys=[...Array(n)].map((_,i)=>addDays(t,i-n+1));labels=keys.map(x=>n===7?parseYmd(x).toLocaleDateString('en-IN',{weekday:'short'}).slice(0,2):String(parseYmd(x).getDate()));vals=keys.map(dayKwh);exp=keys.map(forecastKwh);}
   const el=$('hist');const W=el.clientWidth||340,H=180,L=30,R=4,T=16,B=22;const n=vals.length;
-  if(vals.every(v=>v==null)){el.innerHTML='<div class="empty">No days yet. Press "Fetch missing days".</div>';$('histStats').innerHTML='';return;}
+  if(vals.every(v=>v==null)){el.innerHTML=`<div class="empty">${k==='m'&&ST.hmBusy===ym?'Loading '+monName(ym)+' from the cloud…':k==='m'?'No data for '+monName(ym)+'. Press "Fetch missing days".':'No days yet. Press "Fetch missing days".'}</div>`;$('histStats').innerHTML='';return;}
   const mx=niceMax(Math.max(...vals.map(v=>v||0),...(exp||[]).map(v=>v||0))*1.08);const bw=(W-L-R)/n;const Y=v=>T+(1-v/mx)*(H-T-B);
   let g=`<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc233"/><stop offset="1" stop-color="#ff5a3d"/></linearGradient><linearGradient id="bs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7b5cff"/><stop offset="1" stop-color="#3ab0ff"/></linearGradient></defs>`;
   const dv=Math.abs(mx/5*10-Math.round(mx/5*10))<1e-6?5:4;for(let i=0;i<=dv;i++){const v=mx*i/dv,y=Y(v);g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-4}" y="${y+3}" text-anchor="end">${fmt(v,mx<10?1:0)}</text>`;}
   const every=Math.ceil(n/12);
-  vals.forEach((v,i)=>{const x=L+i*bw;const sel=keys[i]===ST.selDate;if(v!=null)g+=`<rect x="${x+bw*.16}" y="${Y(v)}" width="${bw*.68}" height="${Math.max(1,Y(0)-Y(v))}" rx="${Math.min(6,bw*.2)}" fill="url(#${sel?'bs':'bg'})" data-i="${i}"/>`+(n<=7?`<text x="${x+bw/2}" y="${Y(v)-4}" text-anchor="middle" style="fill:var(--ink-2)">${fmt(v,1)}</text>`:'');
+  vals.forEach((v,i)=>{const x=L+i*bw;const sel=keys[i]===ST.selDate;if(v!=null)g+=`<rect x="${x+bw*.16}" y="${Y(v)}" width="${bw*.68}" height="${Math.max(1,Y(0)-Y(v))}" rx="${Math.min(6,bw*.2)}" fill="url(#${sel?'bs':'bg'})" data-i="${i}"/>`+(k==='m'&&v!=null&&DAILY[keys[i]]&&DAILY[keys[i]].pe>0?`<rect x="${x+bw*.16}" y="${Y(v)}" width="${bw*.68}" height="${Math.max(1,Y(0)-Y(Math.min(v,DAILY[keys[i]].pe)))}" rx="${Math.min(6,bw*.2)}" fill="#7b5cff" opacity=".85" data-i="${i}"/>`:'')+(n<=7?`<text x="${x+bw/2}" y="${Y(v)-4}" text-anchor="middle" style="fill:var(--ink-2)">${fmt(v,1)}</text>`:'');
     if(exp&&exp[i]!=null)g+=`<line x1="${x+bw*.1}" x2="${x+bw*.9}" y1="${Y(exp[i])}" y2="${Y(exp[i])}" stroke="var(--ink-3)" stroke-width="2" stroke-dasharray="3 2"/>`;
     if(i%every===0)g+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${labels[i]}</text>`;});
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}">${g}</svg>`;
   if(k!=='y')el.querySelectorAll('rect').forEach(b=>b.onclick=()=>setDate(keys[+b.dataset.i]));
+  else el.querySelectorAll('rect').forEach(b=>b.onclick=()=>{S.hist='m';S.histMonth=keys[+b.dataset.i];saveS();renderHist();});
+  if(k==='m'){monthStats(ym,keys,vals,exp);return;}
   const v=vals.filter(x=>x!=null);const tot=v.reduce((a,b)=>a+b,0);
-  $('histStats').innerHTML=`<div class="split"><span>Total</span><b>${fmt(tot,1)} kWh · ${rupee(tot*blendRate())}</b></div><div class="split"><span>Average</span><b>${fmt(tot/v.length,2)} kWh ${k==='y'?'a month':'a day'}</b></div><div class="split"><span>Best</span><b>${fmt(Math.max(...v),2)} kWh</b></div>`+(k!=='y'?'<p class="note">Tap a bar to open that day. Dashes show what the weather allowed.</p>':'');
+  $('histStats').innerHTML=`<div class="split"><span>Total</span><b>${fmt(tot,1)} kWh · ${rupee(tot*blendRate())}</b></div><div class="split"><span>Average</span><b>${fmt(tot/v.length,2)} kWh ${k==='y'?'a month':'a day'}</b></div><div class="split"><span>Best</span><b>${fmt(Math.max(...v),2)} kWh</b></div>`+(k!=='y'?'<p class="note">Tap a bar to open that day. Dashes show what the weather allowed.</p>':'<p class="note">Tap a month to see its days.</p>');
 }
 /* ---------- alarms and issues ---------- */
 function issues(rec){
@@ -2595,6 +2606,42 @@ renderFlow=function(r,rec){
   m.onchange=()=>{S.prManual=m.value==='man';r.disabled=!S.prManual;saveS();renderAll();};
   r.onchange=()=>{S.pr=Math.max(0.6,Math.min(0.95,Number(r.value)||0.8));r.value=S.pr;saveS();renderAll();};
 })();
+
+/* ---------- history: pick any month ---------- */
+function histMonth(){const cur=todayStr().slice(0,7);let m=S.histMonth;if(!/^\d{4}-\d\d$/.test(m||'')||m>cur)m=cur;return m;}
+function monName(ym){return parseYmd(ym+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});}
+function firstMonth(){const c=[...Object.keys(DAILY).filter(k=>DAILY[k]&&DAILY[k].kwh>0),...Object.keys(S.monthTot||{})].sort()[0];const inst=/^\d{4}-\d\d/.test(S.install||'')?S.install.slice(0,7):null;
+  let f=[c&&c.slice(0,7),inst].filter(Boolean).sort()[0];const d=new Date();d.setMonth(d.getMonth()-36);const lim=d.getFullYear()+'-'+pad(d.getMonth()+1);if(!f||f<lim)f=lim;return f;}
+function monthList(){const out=[];const f=firstMonth();const d=new Date();d.setDate(1);for(let i=0;i<60;i++){const ym=d.getFullYear()+'-'+pad(d.getMonth()+1);out.push(ym);if(ym<=f)break;d.setMonth(d.getMonth()-1);}return out;}
+function fillMonths(ym){const sel=$('hmSel');const L=monthList();if(!L.includes(ym))L.push(ym);const sig=L.join();if(sel.dataset.sig!==sig){sel.innerHTML=L.map(m=>`<option value="${m}">${monName(m)}</option>`).join('');sel.dataset.sig=sig;}
+  sel.value=ym;$('hmNext').disabled=ym>=todayStr().slice(0,7);$('hmPrev').disabled=ym<=L[L.length-1];}
+function stepMonth(n){const [y,m]=histMonth().split('-').map(Number);const d=new Date(y,m-1+n,1);S.histMonth=d.getFullYear()+'-'+pad(d.getMonth()+1);saveS();renderHist();}
+$('hmPrev').onclick=()=>stepMonth(-1);$('hmNext').onclick=()=>stepMonth(1);$('hmSel').onchange=e=>{S.histMonth=e.target.value;saveS();renderHist();};
+/* load a month's daily totals from TSUN and Proergy once, when days are missing */
+ST.hmTried=ST.hmTried||{};
+async function loadMonthData(ym,quiet){if(!S.stationId)return 0;const [y,m]=ym.split('-').map(Number);const t=todayStr();let got=0;ST.hmBusy=ym;if(!quiet)$('histNote').textContent='Loading '+monName(ym)+'…';
+  try{const f=await monthTotals(y,m);if(f)Object.entries(f).forEach(([dd,v])=>{const key=ym+'-'+pad(+dd);if(key<t&&v!=null&&!(DAILY[key]&&DAILY[key].src==='live')){const old=DAILY[key];if(!old||old.kwh==null||Math.abs((old.pe!=null?old.kwh-old.pe:old.kwh)-v)>0.005){DAILY[key]={kwh:+v,src:'cloud'};got++;}}});}catch(e){if(!quiet)toast(e.message);}
+  if(typeof peOn==='function'&&peOn()&&(!S.pe.since||ym>=S.pe.since.slice(0,7))){try{const r=await peMonth(ym);if(r)Object.entries(r).forEach(([dd,v])=>{const key=ym+'-'+pad(+dd);if(key<t&&v!=null){if(PEDAY[key]!==+(+v).toFixed(2))got++;PEDAY[key]=+(+v).toFixed(2);}});savePEDAY();}catch(e){}}
+  ST.hmBusy=null;saveDaily();$('histNote').textContent='';renderHist();return got;}
+function monthAutoLoad(ym,past){if(ST.hmTried[ym]||!S.stationId||!past.length)return;const have=past.filter(d=>dayKwh(d)!=null).length;if(have>=past.length)return;ST.hmTried[ym]=1;setTimeout(()=>loadMonthData(ym,true),50);}
+{const old=$('histFetch').onclick;$('histFetch').onclick=async function(e){if(S.hist!=='m')return old.call(this,e);this.disabled=true;const ym=histMonth();const n=await loadMonthData(ym);toast(n?n+' days updated for '+monName(ym):'Nothing new for '+monName(ym));this.disabled=false;};}
+function monthStats(ym,keys,vals,exp){const t=todayStr();const rows=keys.map((d,i)=>({d,v:vals[i],e:exp[i],pe:DAILY[d]&&DAILY[d].pe})).filter(r=>r.v!=null);
+  const tot=rows.reduce((a,r)=>a+r.v,0);const pe=rows.reduce((a,r)=>a+(r.pe||0),0);const ts=tot-pe;const past=keys.filter(d=>d<=t).length;
+  const best=rows.reduce((a,r)=>!a||r.v>a.v?r:a,null),low=rows.filter(r=>r.d<t).reduce((a,r)=>!a||r.v<a.v?r:a,null);
+  const kwp=rows.length?rows.reduce((a,r)=>a+kwpParts(r.d).all,0)/rows.length:kWp();const ce=rows.filter(r=>r.e!=null&&r.d<t);const eSum=ce.reduce((a,r)=>a+r.e,0),aSum=ce.reduce((a,r)=>a+r.v,0);
+  const [yy,mm]=ym.split('-').map(Number);const pm=new Date(yy,mm-2,1);const pym=pm.getFullYear()+'-'+pad(pm.getMonth()+1);let prev=0,pn=0;Object.entries(DAILY).forEach(([d,v])=>{if(d.startsWith(pym)&&v.kwh!=null){prev+=v.kwh;pn++;}});
+  const dd=d=>parseYmd(d).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  $('histStats').innerHTML=(pe>0?`<div class="mleg"><span style="--c:linear-gradient(#ffc233,#ff5a3d)">TSUN</span><span style="--c:#7b5cff">Proergy</span><span style="--c:var(--ink-3)">– – expected</span></div>`:'')+
+   `<div class="mkpi"><div><small>${monName(ym)}</small><b>${fmt(tot,1)}</b><i>kWh</i></div><div><small>Worth about</small><b>${rupee(tot*blendRate())}</b></div>
+    <div><small>Average a day</small><b>${fmt(rows.length?tot/rows.length:0,2)}</b><i>kWh</i></div><div><small>Per kWp a day</small><b>${fmt(rows.length&&kwp?tot/rows.length/kwp:0,2)}</b><i>kWh/kWp</i></div></div>`+
+   (best?`<div class="split"><span>Best day</span><b>${dd(best.d)} · ${fmt(best.v,2)} kWh</b></div>`:'')+(low?`<div class="split"><span>Lowest day</span><b>${dd(low.d)} · ${fmt(low.v,2)} kWh</b></div>`:'')+
+   (pe>0?`<div class="split"><span>TSUN / Proergy</span><b>${fmt(ts,1)} / ${fmt(pe,1)} kWh</b></div>`:'')+
+   (ce.length>=3&&eSum>0?`<div class="split"><span>Against the weather forecast</span><b>${fmt(aSum/eSum*100,0)}% of ${fmt(eSum,1)} kWh</b></div>`:'')+
+   (pn?`<div class="split"><span>${monName(pym).split(' ')[0]} (month before)</span><b>${fmt(prev,1)} kWh${prev>0&&rows.length>=past-1?` · ${tot>=prev?'+':''}${fmt((tot-prev)/prev*100,0)}%`:''}</b></div>`:'')+
+   `<div class="split"><span>Days with data</span><b>${rows.length} of ${past}</b></div>`+
+   `<div class="bar" style="margin-top:8px"><button class="btn sm" id="hmShare">Share ${monName(ym).split(' ')[0]}</button><button class="btn sm" id="hmPdf">PDF</button></div><p class="note">Tap a bar to open that day. Pick another month above, or step with ‹ ›.</p>`;
+  const rp=()=>{const keep=ST.selDate;ST.selDate=ym===t.slice(0,7)?t:keys[keys.length-1];try{return monthReport();}finally{ST.selDate=keep;}};
+  $('hmShare').onclick=()=>shareRep(rp(),'img');$('hmPdf').onclick=()=>shareRep(rp(),'pdf');}
 </script>
 </body>
 </html>
