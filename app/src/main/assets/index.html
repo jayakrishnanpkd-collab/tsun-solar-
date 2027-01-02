@@ -171,7 +171,7 @@ input[type=range]{width:100%;accent-color:var(--sun1)}
 
 /* ---- phones: narrow screens and large font sizes (e.g. OnePlus Nord 2 with bigger display size) ---- */
 html,body{overflow-x:hidden}
-.card{min-width:0}.card *{overflow-wrap:anywhere}
+.card{min-width:0}.card *{overflow-wrap:break-word}
 @media (max-width:430px){
   .wrap{gap:10px}
   .card{padding:12px;border-radius:16px}
@@ -206,6 +206,22 @@ html,body{overflow-x:hidden}
 .mkpi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}.mkpi div{background:var(--grid);border-radius:12px;padding:8px 10px}
 .mkpi small{display:block;color:var(--ink-3);font-size:11.5px}.mkpi b{font-family:var(--f-mono);font-size:17px;font-weight:600}.mkpi i{font-style:normal;font-size:11px;color:var(--ink-3);margin-left:3px}
 .mleg{display:flex;gap:12px;font-size:12px;color:var(--ink-3);margin:2px 0 6px}.mleg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+
+.nw{white-space:nowrap}
+.card h2{flex-wrap:wrap;row-gap:6px}.card h2 .seg{flex-shrink:0;margin-left:auto}.seg button{white-space:nowrap}
+.cmpScroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
+.cmpScroll .cmp b,.cmpScroll .cmp span{white-space:nowrap;overflow-wrap:normal}
+.cmpScroll .cmp>span{position:sticky;left:0;background:var(--card);z-index:1;padding-right:8px}
+.pbar b{white-space:nowrap;min-width:3.2em;text-align:right;overflow-wrap:normal}
+.dv b{word-break:normal;overflow-wrap:anywhere}
+.wxd b{white-space:nowrap}
+.stat .v small{white-space:nowrap}
+@media (max-width:430px){
+  .wx{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .wxnow{grid-column:1/-1;display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px}.wxnow .ico{font-size:30px}.wxnow b{font-size:20px}
+  .wxd b{font-size:14px}
+  .stat .v small{display:block;margin-left:0}
+}
 /* ===== v5 app shell ===== */
 .top{padding:6px 4px 8px 14px}
 .toprow{gap:2px}.toprow .ttl{flex:1;min-width:0}
@@ -244,9 +260,9 @@ body.so .bnav,body.so .ptr,body.so .tabhead{display:none!important}
 .pt .va{font-size:12px;opacity:.92;position:relative}
 .pt .meter{height:6px;border-radius:3px;background:rgba(0,0,0,.25);margin:7px 0 5px;overflow:hidden}.pt .meter i{display:block;height:100%;background:#fff;border-radius:3px}
 .pt .kwh{font-size:12px}.pt .kwh b{font-family:var(--f-mono)}
-.cmp{margin-top:6px}.cmp .r{display:grid;grid-template-columns:88px 1fr 58px;align-items:center;gap:8px;font-size:12.5px;margin:5px 0}
-.cmp .r span{color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmp .r b{font-family:var(--f-mono);font-weight:500;text-align:right}
-.cmp .bar2{height:12px;border-radius:6px;background:var(--grid);overflow:hidden}.cmp .bar2 i{display:block;height:100%;border-radius:6px}
+.pcmp{margin-top:6px}.pcmp .r{display:grid;grid-template-columns:88px 1fr 58px;align-items:center;gap:8px;font-size:12.5px;margin:5px 0}
+.pcmp .r span{color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pcmp .r b{font-family:var(--f-mono);font-weight:500;text-align:right}
+.pcmp .bar2{height:12px;border-radius:6px;background:var(--grid);overflow:hidden}.pcmp .bar2 i{display:block;height:100%;border-radius:6px}
 </style>
 </head>
 <body>
@@ -387,7 +403,7 @@ body.so .bnav,body.so .ptr,body.so .tabhead{display:none!important}
 </div>
 
 <div class="card" id="almCard">
-  <h2>Alarms <span class="hint">from TSUN</span> <span id="almBadge"></span></h2>
+  <h2>Alarms <span class="hint" id="almFrom">from TSUN</span> <span id="almBadge"></span></h2>
   <div class="bar" id="almState" style="margin-bottom:8px"></div>
   <div class="seg" id="almTabs"></div>
   <div class="chips" id="almLv"></div>
@@ -491,7 +507,7 @@ body.so .bnav,body.so .ptr,body.so .tabhead{display:none!important}
 <script>
 'use strict';
 /* ================= basics ================= */
-const APP_VER='5.2';
+const APP_VER='5.3';
 const $=id=>document.getElementById(id);
 const NB=window.AndroidBridge||null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -979,7 +995,7 @@ function renderGrid(r,rec){
 }
 /* ---------- production curve ---------- */
 function curveDefs(rec,pts){const d={pac:{n:'Power',c:'#ff8a2a',pts,fill:1},exp:{n:'Expected',c:'#8b90b8',pts:expectedPts(rec.date),dash:1,gap:3*3600000},v:{n:'Voltage',c:'#22d3a6',pts:rec.samples.map(s=>[s.t,s.v]),norm:1,f:v=>fmt(v,1)+' V'}};
-  const n=Math.max(0,...rec.samples.map(s=>(s.pv||[]).length));for(let i=0;i<n;i++)d['p'+i]={n:'Panel '+(i+1),c:PVG[i%4][0],pts:rec.samples.map(s=>[s.t,s.pv&&s.pv[i]?s.pv[i][2]:null])};return d;}
+  const n=Math.max(0,...rec.samples.map(s=>(s.pv||[]).length));for(let i=0;i<n;i++)d['p'+i]={n:'P'+(i+1),c:PVG[i%4][0],pts:rec.samples.map(s=>[s.t,s.pv&&s.pv[i]?s.pv[i][2]:null])};return d;}
 function renderCurve(rec,pts){
   if(!S.curve)S.curve=['pac','exp'];
   const defs=curveDefs(rec,pts);
@@ -1015,11 +1031,11 @@ function areaChart(el,o){
 }
 /* ---------- daily bars ---------- */
 function renderHist(){
-  const k=['30','y','m'].includes(S.hist)?S.hist:'7';const ym=histMonth();$('histMon').hidden=k!=='m';if(k==='m')fillMonths(ym);
+  const k=['30','y','m'].includes(S.hist)?S.hist:'7';const ym=histMonth();$('histMon').hidden=k!=='m'&&k!=='y';if(k==='m')fillMonths(ym);if(k==='y')fillYears();
   $('histSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
   let labels,vals,keys,exp;const t=todayStr();
-  if(k==='y'){const d=parseYmd(t);keys=[...Array(12)].map((_,i)=>{const m=new Date(d.getFullYear(),d.getMonth()-11+i,1);return m.getFullYear()+'-'+pad(m.getMonth()+1);});
-    labels=keys.map(m=>'JFMAMJJASOND'[Number(m.slice(5))-1]);vals=keys.map(m=>{if(S.monthTot&&S.monthTot[m]!=null&&m<todayStr().slice(0,7))return S.monthTot[m];let s=0,n=0;Object.entries(DAILY).forEach(([dd,v])=>{if(dd.startsWith(m)&&v.kwh!=null){s+=v.kwh;n++;}});return n?s:null;});}
+  if(k==='y'){const d=parseYmd(t);const yr=histYear();keys=yr?[...Array(12)].map((_,i)=>yr+'-'+pad(i+1)):[...Array(12)].map((_,i)=>{const m=new Date(d.getFullYear(),d.getMonth()-11+i,1);return m.getFullYear()+'-'+pad(m.getMonth()+1);});
+    labels=keys.map(m=>'JFMAMJJASOND'[Number(m.slice(5))-1]);vals=keys.map(m=>{if(m>t.slice(0,7))return null;if(S.monthTot&&S.monthTot[m]!=null&&m<todayStr().slice(0,7))return S.monthTot[m];let s=0,n=0;Object.entries(DAILY).forEach(([dd,v])=>{if(dd.startsWith(m)&&v.kwh!=null){s+=v.kwh;n++;}});return n?s:null;});}
   else if(k==='m'){const [yy,mm]=ym.split('-').map(Number);const nd=new Date(yy,mm,0).getDate();keys=[...Array(nd)].map((_,i)=>ym+'-'+pad(i+1));labels=keys.map(x=>String(+x.slice(8)));
     vals=keys.map(x=>x>t?null:dayKwh(x));exp=keys.map(x=>x>t?null:forecastKwh(x));monthAutoLoad(ym,keys.filter(x=>x<t));}
   else{const n=Number(k);keys=[...Array(n)].map((_,i)=>addDays(t,i-n+1));labels=keys.map(x=>n===7?parseYmd(x).toLocaleDateString('en-IN',{weekday:'short'}).slice(0,2):String(parseYmd(x).getDate()));vals=keys.map(dayKwh);exp=keys.map(forecastKwh);}
@@ -1709,8 +1725,8 @@ function renderWeather(){
   const cur=w.current||{};const[ci,cl]=WMO(cur.weather_code);const t=todayStr();
   let h=`<div class="wxd wxnow"><div class="ico">${ci}</div><b>${fmt(cur.temperature_2m,0)}°C</b><small>${cl}${cur.cloud_cover!=null?' · '+fmt(cur.cloud_cover,0)+'% cloud':''}</small></div>`;
   for(let k=0;k<3;k++){const d=addDays(t,k);const base=parseYmd(d).getTime()/1000;const i=w.daily.time.findIndex(x=>Math.abs(x-base)<50000);if(i<0)continue;const[ic]=WMO(w.daily.weather_code?w.daily.weather_code[i]:null);
-    h+=`<div class="wxd"><small>${k===0?'Today':k===1?'Tomorrow':parseYmd(d).toLocaleDateString('en-IN',{weekday:'short'})}</small><div class="ico">${ic}</div><b>${fmt(forecastKwh(d),1)} kWh</b><small>${fmt(w.daily.temperature_2m_max?w.daily.temperature_2m_max[i]:null,0)}° / ${fmt(w.daily.temperature_2m_min?w.daily.temperature_2m_min[i]:null,0)}°${w.daily.precipitation_probability_max&&w.daily.precipitation_probability_max[i]!=null?' · 💧'+w.daily.precipitation_probability_max[i]+'%':''}</small></div>`;}
-  $('wx').innerHTML=h;
+    h+=`<div class="wxd"><small>${k===0?'Today':k===1?'Tomorrow':parseYmd(d).toLocaleDateString('en-IN',{weekday:'short'})}</small><div class="ico">${ic}</div><b>${fmt(forecastKwh(d),1)} kWh</b><small>${fmt(w.daily.temperature_2m_max?w.daily.temperature_2m_max[i]:null,0)}° / ${fmt(w.daily.temperature_2m_min?w.daily.temperature_2m_min[i]:null,0)}°${w.daily.precipitation_probability_max&&w.daily.precipitation_probability_max[i]!=null?'<br>💧 '+w.daily.precipitation_probability_max[i]+'%':''}</small></div>`;}
+  $('wx').innerHTML=h;if($('almFrom'))$('almFrom').textContent=typeof peOn==='function'&&peOn()?'TSUN + Proergy':'from TSUN';
 }
 /* ---------- device and plant ---------- */
 function renderDevice(){
@@ -1991,7 +2007,7 @@ function renderAllData(){
     const rows=[['Status',x=>x.dec.status||'--'],['Power now',x=>fW(x.dec.pac)],['Today',x=>fmt(x.dec.eday,2)+' kWh'],['Lifetime',x=>fmt(x.dec.etot,0)+' kWh'],['PV1 power',x=>fW(pvk(x.dec,0).p)],['PV1 voltage',x=>fmt(pvk(x.dec,0).v,1)+' V'],['PV2 power',x=>fW(pvk(x.dec,1).p)],['PV2 voltage',x=>fmt(pvk(x.dec,1).v,1)+' V'],
       ['PV1 today',x=>fmt(pvk(x.dec,0).day,2)+' kWh'],['PV2 today',x=>fmt(pvk(x.dec,1).day,2)+' kWh'],['Grid',x=>fmt(x.dec.vac,1)+' V'],['Frequency',x=>fmt(x.dec.freq,2)+' Hz'],['Temperature',x=>fmt(x.dec.temp,1)+' °C'],['Rated',x=>fW(x.dec.rated)],['Serial',x=>x.d.sn||'--'],['Alarms (period)',x=>String(ALM.filter(a=>a.sn===x.d.sn).length)],['Data time',x=>x.c&&x.c.dt?hm(x.c.dt):'--']];
     const best=Math.max(0,...inv.map(x=>x.dec.eday||0));
-    h=`<div class="cmp" style="grid-template-columns:auto repeat(${inv.length},1fr)"><span></span>${inv.map(x=>`<b class="hd">INV ${x.i+1}</b>`).join('')}${rows.map(([l,f])=>`<span>${l}</span>${inv.map(x=>`<b>${esc(f(x))}</b>`).join('')}`).join('')}</div>`
+    h=`<div class="cmpScroll"><div class="cmp" style="grid-template-columns:auto repeat(${inv.length},minmax(max-content,1fr))"><span></span>${inv.map(x=>`<b class="hd">INV ${x.i+1}</b>`).join('')}${rows.map(([l,f])=>`<span>${l}</span>${inv.map(x=>`<b>${esc(f(x))}</b>`).join('')}`).join('')}</div></div><div class="hint" style="margin-top:4px">Swipe the table sideways to see every inverter.</div>`
       +(best>0.3?`<div class="lab" style="margin-top:10px">Share of today's energy</div>`+inv.map(x=>`<div class="pbar"><span>INV ${x.i+1}</span><i style="width:${Math.round((x.dec.eday||0)/best*100)}%"></i><b>${fmt(x.dec.eday,2)}</b></div>`).join(''):'');}
   else if(tab==='plant'){const st=ST.station||{};h=`<div class="dv">${kvRows(st,/^(id|regionLevel\d|regionNationId)$/)}</div>`;
     if(ST.saved)h+=`<div class="lab" style="margin-top:10px">Energy saved</div><div class="dv">${kvRows(ST.saved,/systemId/)}</div>`;
@@ -2532,10 +2548,10 @@ renderPanels=function(r,rec){
       return`<div class="pt" style="background:linear-gradient(150deg,${bd[3][0]},${bd[3][1]})">${cellsSvg}${(p.p||0)>5&&!pastView?'<div class="shine"></div>':''}
       <div class="t">${name(p,p._i)}</div><span class="pband">${bd[1]}${p.est?' · est.':''}</span>
       <div class="w">${live&&p.p!=null?fW(p.p):fmt(p.day,2)+' kWh'}</div>
-      ${pct!=null?`<div class="meter"><i style="width:${pct}%"></i></div><div class="va">${fmt(pct,0)}% of ${pw} W${p.v!=null?' · '+fmt(p.v,1)+' V':''}${p.i!=null?' · '+fmt(p.i,2)+' A':''}</div>`:`<div class="va">${pastView?(p.est?'estimate from Proergy':'day total'):''}</div>`}
+      ${pct!=null?`<div class="meter"><i style="width:${pct}%"></i></div><div class="va"><span class="nw">${fmt(pct,0)}% of ${pw} W</span>${p.v!=null?' <span class="nw">'+fmt(p.v,1)+' V</span>':''}${p.i!=null?' · <span class="nw">'+fmt(p.i,2)+' A</span>':''}</div>`:`<div class="va">${pastView?(p.est?'estimate from Proergy':'day total'):''}</div>`}
       ${live?`<div class="kwh">${isToday?'Today':'That day'} <b>${fmt(p.day,2)}</b> kWh</div>`:''}${life[p._i]!=null?`<div class="va" style="opacity:.8">Lifetime ${fmt(life[p._i],0)} kWh</div>`:''}</div>`;}).join('')+'</div></div>';}).join('');
   const mx=Math.max(0.01,...pvs.map(p=>(p.day||0)/pRate(p)));
-  h+=`<div class="lab" style="margin-top:4px">Energy per panel ${isToday?'today':'that day'} <span class="hint">(per 600 W)</span></div><div class="cmp">`+pvs.map((p,i)=>{const bd=band(p);const v=(p.day||0)/pRate(p);
+  h+=`<div class="lab" style="margin-top:4px">Energy per panel ${isToday?'today':'that day'} <span class="hint">(per 600 W)</span></div><div class="pcmp">`+pvs.map((p,i)=>{const bd=band(p);const v=(p.day||0)/pRate(p);
     return`<div class="r"><span>${name(p,i)}</span><div class="bar2"><i style="width:${Math.max(1,v/mx*100)}%;background:linear-gradient(90deg,${bd[3][0]},${bd[3][1]})"></i></div><b>${fmt(p.day,2)}</b></div>`;}).join('')+'</div>'+pLegend();
   $('pvCards').innerHTML=h;
   let issue='';const nm=i=>name(pvs[i],i).replace(/^PANEL/,'Panel');
@@ -2642,6 +2658,24 @@ function monthStats(ym,keys,vals,exp){const t=todayStr();const rows=keys.map((d,
    `<div class="bar" style="margin-top:8px"><button class="btn sm" id="hmShare">Share ${monName(ym).split(' ')[0]}</button><button class="btn sm" id="hmPdf">PDF</button></div><p class="note">Tap a bar to open that day. Pick another month above, or step with ‹ ›.</p>`;
   const rp=()=>{const keep=ST.selDate;ST.selDate=ym===t.slice(0,7)?t:keys[keys.length-1];try{return monthReport();}finally{ST.selDate=keep;}};
   $('hmShare').onclick=()=>shareRep(rp(),'img');$('hmPdf').onclick=()=>shareRep(rp(),'pdf');}
+
+/* ---------- 12 m view: pick a year ---------- */
+function histYear(){const y=S.histYear;const cy=+todayStr().slice(0,4);return y&&+y<=cy&&+y>=+firstMonth().slice(0,4)?String(y):'';}
+function fillYears(){const sel=$('hmSel');const cy=+todayStr().slice(0,4),fy=+firstMonth().slice(0,4);const L=[''];for(let y=cy;y>=fy;y--)L.push(String(y));
+  const sig='Y'+L.join();if(sel.dataset.sig!==sig){sel.innerHTML=L.map(y=>`<option value="${y}">${y?'Year '+y:'Last 12 months'}</option>`).join('');sel.dataset.sig=sig;}
+  const v=histYear();sel.value=v;const i=L.indexOf(v);$('hmPrev').disabled=i>=L.length-1;$('hmNext').disabled=i<=0;}
+{const sel=$('hmSel');sel.onchange=e=>{if(S.hist==='y')S.histYear=e.target.value;else S.histMonth=e.target.value;saveS();renderHist();};
+  const stepY=n=>{const cy=+todayStr().slice(0,4),fy=+firstMonth().slice(0,4);const v=histYear();let y=v?+v:cy+1;y-=n;/* prev goes to older years */S.histYear=y>cy?'':String(Math.max(fy,y));saveS();renderHist();};
+  $('hmPrev').onclick=()=>S.hist==='y'?stepY(1):stepMonth(-1);$('hmNext').onclick=()=>S.hist==='y'?stepY(-1):stepMonth(1);}
+{const old=$('histFetch').onclick;$('histFetch').onclick=async function(e){if(S.hist!=='y'||!histYear())return old.call(this,e);this.disabled=true;const y=histYear();let n=0;const cur=todayStr().slice(0,7);
+  for(let m=1;m<=12;m++){const ym=y+'-'+pad(m);if(ym>cur)break;$('histNote').textContent=monName(ym);n+=await loadMonthData(ym,true);}
+  $('histNote').textContent='';toast(n?n+' days updated for '+y:'Nothing new for '+y);this.disabled=false;renderHist();};}
+/* month CSV */
+function monthCsv(ym){const [yy,mm]=ym.split('-').map(Number);const nd=new Date(yy,mm,0).getDate();const t=todayStr();const rows=[['date','total_kwh','tsun_kwh','proergy_kwh','expected_kwh','value_inr']];
+  for(let d=1;d<=nd;d++){const k=ym+'-'+pad(d);if(k>t)break;const e=DAILY[k];const v=e&&e.kwh!=null?e.kwh:null;const pe=e&&e.pe!=null?e.pe:(typeof PEDAY!=='undefined'&&PEDAY[k]!=null?PEDAY[k]:'');const f=forecastKwh(k);
+    rows.push([k,v!=null?v.toFixed(2):'',v!=null&&pe!==''?(v-pe).toFixed(2):(v!=null?v.toFixed(2):''),pe!==''?(+pe).toFixed(2):'',f!=null?f.toFixed(2):'',v!=null?(v*blendRate()).toFixed(0):'']);}
+  shareCsv('solar-'+ym+'.csv',rows.map(r=>r.join(',')).join('\n'));}
+{const ms=monthStats;monthStats=function(ym,...a){ms(ym,...a);const b=$('hmPdf');if(b&&!$('hmCsv')){const c=document.createElement('button');c.className='btn sm';c.id='hmCsv';c.textContent='CSV';c.onclick=()=>monthCsv(ym);b.after(c);}};}
 </script>
 </body>
 </html>
